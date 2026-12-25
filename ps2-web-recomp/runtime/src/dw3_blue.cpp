@@ -57,6 +57,9 @@ constexpr std::uint32_t kFaceBytes = 0x1400u, kFigureBytes = 0x1E000u, kPaletteB
 // The second clothes of five officers, small, for two players: with one player nobody asks for them, so ours go by their
 // numbers. (Not the models for two players: people far away wear those.)
 constexpr std::uint16_t kSpareFiles[] = {2160, 2161, 2162, 2163, 2164};
+constexpr std::uint32_t kSpareBodies[] = {33, 29, 31, 32, 34};   // whose clothes those are
+constexpr std::uint16_t kOtherFile = 2168;   // Da Qiao's: in place of the one of them that player 2 wears
+constexpr std::uint32_t kModeFlags = 0x002D0700u, kSecond = 0x00334A00u;   // 0x400 = two players; player 2's officer
 constexpr std::uint32_t kGameOver = 0x00290D30u, kGameOverSectors = 0x8Du, kPoints = 0x00296910u, kPointsSectors = 61u;
 constexpr std::uint32_t kBanners = 0x00298C30u, kBannerSectors = 9u, kBannerNumber = 40u + 25u;   // ("Gan Ning Defeated"; the others of that place stay)
 constexpr std::uint32_t kCell = 288u;   // his name on the sheet: the first cell of the 19th row, below all that is used
@@ -252,6 +255,25 @@ void armies() {
         }
     };
     each(look);
+    if (const std::uint32_t second = ld32(kSecond); (ld32(kModeFlags) & 0x400u) && second < 41u) {   // player 2's officer is here too, and in his own clothes
+        people[second] = bodies[second] = names[ld8(kPeople + kPerson * second)] = true;
+        for (std::size_t i = 0; i < std::size(kSpareFiles); ++i) {
+            if (kSpareBodies[i] != second) continue;
+            const std::uint32_t from = kFiles + 16u * kSpareFiles[i], to = kFiles + 16u * kOtherFile;
+            for (std::uint32_t k = 0; k < 12; k += 4) put<std::uint32_t>(g_battle, to + k, ld32(from + k));
+            for (std::uint32_t k = 0; k < 12; k += 4)
+                for (const Block &b : g_battle)
+                    if (b.at == from + k && b.was.size() == 4) {
+                        std::uint32_t was = 0;
+                        std::memcpy(&was, b.was.data(), 4);
+                        put<std::uint32_t>(g_battle, from + k, was);
+                        break;
+                    }
+            const std::uint32_t files = kBodies + kBody * kHost + kBodyFiles;
+            for (std::uint32_t k = 0; k < 9; ++k)
+                if (ld16(files + 2 * k) == kSpareFiles[i]) put<std::uint16_t>(g_battle, files + 2 * k, kOtherFile);
+        }
+    }
     for (std::uint32_t i = 0; i < 8; ++i)
         if (const std::uint32_t b = ld8(0x002D0238u + i); b < bodies.size()) bodies[b] = true;
     if (people[kHost]) {

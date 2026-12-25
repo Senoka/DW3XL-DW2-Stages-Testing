@@ -118,7 +118,7 @@ void text_right(int right, int y, const std::string &s, Rgb c) { text(right - te
 // --- the page ---
 bool g_open = false;
 int g_row = 0;
-constexpr int kRows = 16;
+constexpr int kRows = 17;
 
 using namespace ps2::settings;  // the steps of each setting (settings_lists.hpp)
 
@@ -143,6 +143,7 @@ std::string value_text(int row, const ps2::settings::Values &v) {
     else if (row == 15) std::snprintf(buf, sizeof buf, "%u", v.camera_speed);
     else if (row == 8) std::snprintf(buf, sizeof buf, v.widescreen ? "16:9" : "4:3  (original)");
     else if (row == 10) std::snprintf(buf, sizeof buf, v.fsr ? "On" : "Off");
+    else if (row == 16) std::snprintf(buf, sizeof buf, v.first_controller == 2 ? "Player 2" : "Player 1");
     else if (row == 13) std::snprintf(buf, sizeof buf, "%s", v.battle_sounds == 1 ? "Calm" : v.battle_sounds ? "Livelier" : "All at once");
     else if (row == 12) std::snprintf(buf, sizeof buf, "%s", preset_of(v.effects) < 0 ? "Your own choice" : preset_of(v.effects) == 0 ? "Off  (original)" : kPresetNames[preset_of(v.effects)]);
     else if (row == 11) std::snprintf(buf, sizeof buf, v.soldier_fighters == 0 ? "No limit" : v.soldier_fighters == 5 ? "%u  (original)" : "%u", v.soldier_fighters);
@@ -164,9 +165,9 @@ void draw() {
     rect(x1 - 2, y0, x1, y1, kBorder, 255);
     text(x0 + 24, y0 + 16, "GRAPHICS SETTINGS", kText);
     rect(x0 + 24, y0 + 44, x1 - 24, y0 + 45, kBorder, 200);
-    static const char *const kLabels[kRows] = {"Resolution", "Units on screen", "View distance", "Soldier distance", "Squad size", "Game CPU speed", "People on the field", "Field of view", "Picture shape", "Soldier models", "FSR upscaling", "Fighters per enemy", "Effects", "Battle sounds", "Camera angle", "Camera speed"};
+    static const char *const kLabels[kRows] = {"Resolution", "Units on screen", "View distance", "Soldier distance", "Squad size", "Game CPU speed", "People on the field", "Field of view", "Picture shape", "Soldier models", "FSR upscaling", "Fighters per enemy", "Effects", "Battle sounds", "Camera angle", "Camera speed", "First controller"};
     for (int row = 0; row < kRows; ++row) {
-        const int y = y0 + 47 + row * 20;
+        const int y = y0 + 45 + row * 19;
         const bool sel = row == g_row;
         if (sel) rect(x0 + 12, y - 1, x1 - 12, y + 20, Rgb{60, 40, 10}, 120);
         text(x0 + 28, y, kLabels[row], sel ? kText : kDim);
@@ -178,15 +179,16 @@ void draw() {
         }
     }
     const std::uint32_t battle = ps2::settings::battle_squad_size();
-    if (battle && v.squad_size != battle) text(x0 + 28, y1 - 58, "Squad size: applies in the next battle.", kGold);
-    else if (v.scale != ps2::settings::startup_scale()) text(x0 + 28, y1 - 58, "Resolution applies after restarting.", kGold);
-    else if ((v.widescreen != 0) != ps2::g_options.widescreen) text(x0 + 28, y1 - 58, "Picture shape applies after restarting.", kGold);
-    else if (g_row == 9) text(x0 + 28, y1 - 58, "Soldier models: applies in the next battle.", kGold);
-    else if (g_row == 10) text(x0 + 28, y1 - 58, "FSR: for a resolution below the window's size.", kGold);
-    else if (g_row == 11) text(x0 + 28, y1 - 58, "Soldiers fighting soldiers. Not those after you.", kGold);
-    else if (g_row == 13) text(x0 + 28, y1 - 58, "How much of a big fight is heard. You always are.", kGold);
-    else if (g_row == 12) text(x0 + 28, y1 - 58, "Shadows, light, glow. One by one: Options, GRAPHICS, R1.", kGold);
-    text(x0 + 28, y1 - 34, "Arrows: select and change     F10: close", kDim);
+    if (battle && v.squad_size != battle) text(x0 + 28, y1 - 51, "Squad size: applies in the next battle.", kGold);
+    else if (v.scale != ps2::settings::startup_scale()) text(x0 + 28, y1 - 51, "Resolution applies after restarting.", kGold);
+    else if ((v.widescreen != 0) != ps2::g_options.widescreen) text(x0 + 28, y1 - 51, "Picture shape applies after restarting.", kGold);
+    else if (g_row == 9) text(x0 + 28, y1 - 51, "Soldier models: applies in the next battle.", kGold);
+    else if (g_row == 10) text(x0 + 28, y1 - 51, "FSR: for a resolution below the window's size.", kGold);
+    else if (g_row == 11) text(x0 + 28, y1 - 51, "Soldiers fighting soldiers. Not those after you.", kGold);
+    else if (g_row == 16) text(x0 + 28, y1 - 51, v.first_controller == 2 ? "The keyboard alone is player 1." : "Player 1 has the keyboard and this controller.", kGold);
+    else if (g_row == 13) text(x0 + 28, y1 - 51, "How much of a big fight is heard. You always are.", kGold);
+    else if (g_row == 12) text(x0 + 28, y1 - 51, "Shadows, light, glow. One by one: Options, GRAPHICS, R1.", kGold);
+    text(x0 + 28, y1 - 29, "Arrows: select and change     F10: close", kDim);
     ps2::set_overlay(g_px.data());
     // PS2_PAGE_DUMP=<file> (test aid, with PS2_PAGE_KEYS): the page's pixels each time it is drawn,
     // 640 x 448 RGBA bytes.
@@ -210,6 +212,7 @@ void change(int dir) {
     else if (g_row == 15) v.camera_speed = kCameraSpeeds[std::clamp(nearest(kCameraSpeeds, v.camera_speed) + dir, 0, static_cast<int>(kCameraSpeeds.size()) - 1)];
     else if (g_row == 8) v.widescreen = v.widescreen ? 0u : 1u;
     else if (g_row == 10) v.fsr = v.fsr ? 0u : 1u;
+    else if (g_row == 16) v.first_controller = dir > 0 ? 2u : 1u;
     else if (g_row == 13) {  // in the order calm, livelier, all
         const int at = std::clamp((v.battle_sounds == 1 ? 0 : v.battle_sounds == 2 ? 1 : 2) + dir, 0, 2);
         v.battle_sounds = at == 0 ? 1u : at == 1 ? 2u : 0u;

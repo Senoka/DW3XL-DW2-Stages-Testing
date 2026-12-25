@@ -1534,36 +1534,41 @@ private:
 
     void page_controls() {
         back_heading(L"Controls", L"A controller works as soon as it is plugged in.");
-        plate(RectF(kLeft - 14, 98, kLeft + 700, 548), 12, hue(0x061019, 0.74f), hue(kGold, 0.26f));
+        plate(RectF(kLeft - 14, 98, kLeft + 790, 548), 12, hue(0x061019, 0.80f), hue(kGold, 0.26f));
         struct Line {
-            std::vector<const wchar_t *> keys;
+            std::vector<const wchar_t *> keys, second;
             const wchar_t *pad, *what;
         };
         const Line lines[] = {
-            {{L"←", L"↑", L"↓", L"→"}, L"Left stick", L"Move"},
-            {{L"A"}, L"Square  /  X", L"Attack"},
-            {{L"S"}, L"Triangle  /  Y", L"Charge attack"},
-            {{L"X"}, L"Circle  /  B", L"Musou attack"},
-            {{L"Z"}, L"Cross  /  A", L"Jump, get on a horse, confirm"},
-            {{L"Q"}, L"L1  /  LB", L"Guard, camera behind you"},
-            {{L"W"}, L"R1  /  RB", L"Bow"},
-            {{L"1"}, L"L2  /  LT", L"Health bars over people on and off"},
-            {{L"2"}, L"R2  /  RT", L"Small map: whole field or close up"},
-            {{L"Enter"}, L"Start", L"Pause"},
-            {{L"Backspace"}, L"Select  /  Back", L"Select"},
-            {{L"F10"}, L"", L"All settings, in the game"},
-            {{L"F11"}, L"", L"Full screen on and off"},
+            {{L"←", L"↑", L"↓", L"→"}, {L"J", L"I", L"K", L"L"}, L"Left stick", L"Move"},
+            {{L"A"}, {L"D"}, L"Square  /  X", L"Attack"},
+            {{L"S"}, {L"F"}, L"Triangle  /  Y", L"Charge attack"},
+            {{L"X"}, {L"V"}, L"Circle  /  B", L"Musou attack"},
+            {{L"Z"}, {L"C"}, L"Cross  /  A", L"Jump, get on a horse, confirm"},
+            {{L"Q"}, {L"E"}, L"L1  /  LB", L"Guard, camera behind you"},
+            {{L"W"}, {L"R"}, L"R1  /  RB", L"Bow"},
+            {{L"1"}, {L"3"}, L"L2  /  LT", L"Health bars over people on and off"},
+            {{L"2"}, {L"4"}, L"R2  /  RT", L"Small map: whole field or close up"},
+            {{L"Enter"}, {L"P"}, L"Start", L"Pause. Player 2: join the game"},
+            {{L"Backspace"}, {L"O"}, L"Select  /  Back", L"Select"},
+            {{L"F10"}, {}, L"", L"All settings, in the game"},
+            {{L"F11"}, {}, L"", L"Full screen on and off"},
         };
-        text(L"KEYBOARD", RectF(kLeft + 8, 106, kLeft + 200, 130), kStrong, 12, hue(kGold), kLeftSide, 1, 1.6f);
-        text(L"CONTROLLER", RectF(kLeft + 196, 106, kLeft + 400, 130), kStrong, 12, hue(kGold), kLeftSide, 1, 1.6f);
+        text(L"PLAYER 1, KEYS", RectF(kLeft + 8, 106, kLeft + 170, 130), kStrong, 12, hue(kGold), kLeftSide, 1, 1.6f);
+        text(L"PLAYER 2, KEYS", RectF(kLeft + 176, 106, kLeft + 340, 130), kStrong, 12, hue(kGold), kLeftSide, 1, 1.6f);
+        text(L"CONTROLLER", RectF(kLeft + 344, 106, kLeft + 500, 130), kStrong, 12, hue(kGold), kLeftSide, 1, 1.6f);
         float y = 134;
         for (const Line &l : lines) {
             float x = kLeft + 8;
             for (const wchar_t *k : l.keys) x = cap(x, y, k);
-            text(l.pad, RectF(kLeft + 196, y, kLeft + 370, y + 28), kText, 15, hue(kPale));
-            text(l.what, RectF(kLeft + 384, y, kLeft + 690, y + 28), kText, 15.5f, hue(kCream));
+            x = kLeft + 176;
+            for (const wchar_t *k : l.second) x = cap(x, y, k);
+            text(l.pad, RectF(kLeft + 344, y, kLeft + 490, y + 28), kText, 15, hue(kPale));
+            text(l.what, RectF(kLeft + 496, y, kLeft + 784, y + 28), kText, 15.5f, hue(kCream));
             y += 31.6f;
         }
+        text(L"Player 2 joins with P or with Start on the second controller, wherever the game says 2P PUSH START.\nOnly one controller, and it is player 2's? Options, First controller: Player 2. The keyboard is player 1's then.",
+             RectF(kLeft - 4, 556, kLeft + 800, 604), kText, 14.5f, hue(kPale), kLeftSide, 2);
         footer(false);
     }
 

@@ -143,6 +143,7 @@ Values clamped(Values v) {
     v.camera_angle = std::min(v.camera_angle, 5u);
     v.camera_speed = std::clamp(v.camera_speed, 1u, 10u);
     v.battle_sounds = std::min(v.battle_sounds, 2u);
+    v.first_controller = v.first_controller == 2 ? 2u : 1u;
     for (int i = 0; i < kEffects; ++i) v.effects[i] = static_cast<std::uint8_t>(std::min<int>(v.effects[i], kEffectRows[i].count - 1));
     v.view_distance = std::clamp(v.view_distance, 0.5f, 5.0f);
     if (v.soldier_range > 0.0f) v.soldier_range = std::clamp(v.soldier_range, 0.5f, 5.0f);
@@ -186,6 +187,7 @@ void load(const std::string &path) {
             else if (key == "soldier_drawing") v.soldier_drawing = static_cast<std::uint32_t>(std::atoi(value.c_str()));
             else if (key == "cpu_threads") v.cpu_threads = static_cast<std::uint32_t>(std::atoi(value.c_str()));
             else if (key == "battle_sounds") v.battle_sounds = static_cast<std::uint32_t>(std::max(std::atoi(value.c_str()), 0));
+            else if (key == "first_controller") v.first_controller = static_cast<std::uint32_t>(std::max(std::atoi(value.c_str()), 0));
             else if (key == "fov") v.fov = static_cast<float>(std::atof(value.c_str()));
             else if (key == "camera_angle") v.camera_angle = static_cast<std::uint32_t>(std::max(std::atoi(value.c_str()), 0));
             else if (key == "camera_speed") v.camera_speed = static_cast<std::uint32_t>(std::max(std::atoi(value.c_str()), 0));
@@ -272,6 +274,8 @@ bool save() {
         << "# How many of a big battle's swings, hits and shouts are heard at once (your own always are).\n"
         << "# 1 = calm, 2 = livelier, 0 = all of them.\n"
         << "battle_sounds=" << g_values.battle_sounds << "\n"
+        << "# first_controller: whose the first controller is. 1 = player 1, along with the keyboard; 2 = player 2, and the keyboard alone is player 1.\n"
+        << "first_controller=" << g_values.first_controller << "\n"
         << "# Effects on the battle's picture (the second page of GRAPHICS in the game's options: R1 or L1). 0 = as in the original game.\n";
     for (int i = 0; i < kEffects; ++i) {
         out << "# " << kEffectRows[i].about;
@@ -1074,8 +1078,8 @@ void apply() {
             if (std::sscanf(force, "%u,%u", &people, &from) == 2 && ticks >= from) limit = std::min<std::uint32_t>(limit, people);
         }
     }
-    // Split screen shares a packet block. Player 2 starts 0x14810 bytes after player 1.
-    if (ld32(kModeFlagsWord) & 0x400u) limit = std::min(limit, 2u * (0x14810u / 0x140u));
+    // Two players share the limit: half of it for each half of the screen, 500 at most (make_onscreen.py keeps their packets apart).
+    if (ld32(kModeFlagsWord) & 0x400u) limit = std::min(limit, kMaxUnits);
     st32(kUnitLimitWord, limit);
     // The game copies the limit into its people cap (gp-0x7F28 = 0x2D0248) only when a battle
     // loads, halved in 2-player mode (flag 0x400 at gp-0x7A70); keep it current so the setting

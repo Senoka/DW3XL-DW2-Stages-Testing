@@ -41,6 +41,15 @@ PLAYER_STEP = 0x14810        # player 2's packets sit this far above player 1's
 # Player 1's and player 2's packets still share the tail of a block when more than 262 people are
 # on screen, so the set-up loop now does player 2 first and player 1 last (REVERSE_PLAYERS): in a
 # one-player battle all 300 are intact, and two players have 150 each, which never meet.
+# From 600 people on the two players' packets no longer share anything. The game reaches player 2's by his data block,
+# PLAYER_STEP above player 1's, which is far too near: 262 people. With his bar in the picture, player 2's half lost all
+# that is drawn after it, his own life bar and map too. The three places that work out an address (0x1D282C, 0x1D2AB8 and
+# the set-up at 0x1D336C) now add the data block's address 32 times more, so player 2's packets lie FAR_STEP above player
+# 1's. FAR_BASE brings player 1's to 0x06C4FF40; player 2's end below 0x070C5000. Nothing else is there (to 0x07480000).
+FAR_BITS = 5
+FAR_STEP = PLAYER_STEP * (1 + (1 << FAR_BITS))
+FAR_BASE = (0x06C4FF40 - 0x481740 * (1 + (1 << FAR_BITS))) & 0xFFFFFFFF
+FAR_CAVE = 0x06068610
 BIG_SHIFT = 18
 BIG_FRAME, BIG_GAP = 1 << BIG_SHIFT, 2 << BIG_SHIFT
 REVERSE_CAVE = 0x06068600
@@ -224,7 +233,11 @@ def generate(pnach, C):
     frame_stride = 1 << shift if big else DRAW * C
     gap = 2 * frame_stride if big else 0x30000
     assert frame_stride >= DRAW * C and frame_stride + DRAW * C <= gap
-    if big:
+    base = FAR_BASE if large else DRAW_BASE
+    if large:
+        assert FAR_BASE & 0xFFFF == 0 and gap + frame_stride + DRAW * C <= FAR_STEP, "player 1's packets reach player 2's"
+        assert 0x06C4FF40 + FAR_STEP + gap + frame_stride + DRAW * C <= 0x07480000
+    elif big:
         assert PLAYER_STEP + DRAW * C <= frame_stride
         assert DRAW_BASE + 0x481740 + 2 * gap <= 0x06400000
     else:
@@ -282,7 +295,7 @@ def generate(pnach, C):
         elif address in (0x115B5C, 0x115BA0):
             w = (w & ~0xFFFF) | (allocation & 0xFFFF)
         elif op == 0x0F and imm in (0x05B8, 0x05BB):              # draw buffers out of the heap
-            w = (w & ~0xFFFF) | ((DRAW_BASE >> 16) if imm == 0x05B8 else ((DRAW_BASE + gap) >> 16))
+            w = (w & ~0xFFFF) | ((base >> 16) if imm == 0x05B8 else ((base + gap) >> 16))
         elif address == 0x1D3458:                                  # lui at,3: B = A + 0x30000
             assert w == 0x3C010003, hex(w)
             w = (w & ~0xFFFF) | (gap >> 16)
@@ -319,6 +332,13 @@ def generate(pnach, C):
     if big:
         mul = {0x1D283C: sll(T1, T2, 0), 0x1D2844: addu(T2, T2, ZERO), 0x1D284C: sll(T2, T2, shift),
                0x1D2AA8: sll(A1, T1, 0), 0x1D2AAC: addu(A1, A1, ZERO), 0x1D2AB4: sll(A1, A1, shift)}
+        if large:   # and the data block (a2; s8 in the set-up) 32 times more
+            A2, S3, S8 = 6, 19, 30
+            mul.update({0x1D283C: addu(AT, AT, T1), 0x1D2AA8: sll(A3, A2, FAR_BITS), 0x1D2AAC: sll(A1, T1, shift), 0x1D2AB4: addu(A1, A1, A3)})
+            far = {0x1D2834: sll(T1, A2, FAR_BITS), 0x1D336C: j(FAR_CAVE),
+                   FAR_CAVE: sll(S3, S8, FAR_BITS), FAR_CAVE + 4: lui(AT, base >> 16), FAR_CAVE + 8: j(0x1D3374), FAR_CAVE + 12: addu(S3, S3, AT)}
+            out = [(p, a, w) for p, a, w in out if a not in far] + [(2, a, w) for a, w in far.items()]
+            changed += len(far)
         out = [(p, a, mul.get(a, w)) for p, a, w in out]
         changed += 6
         # REVERSE_PLAYERS: the set-up loop at 0x1D3310 keeps the player's offset at 0xB0(sp): it now

@@ -110,13 +110,21 @@ struct Face { int body = -1; std::uint32_t colour = 0, slot = 0; };
 std::array<Face, kBodyRows> g_face{};             // of each row of kBodies that has a DW2 body
 constexpr int kWeapons = kPortraits + 1, kWeaponPicture = kWeapons + 24, kWeaponRows = kWeapons + 25, kMoves = kWeapons + 26, kStyleMoves = kMoves + 28 * 3;   // more parts after the stages' (pack.py)
 constexpr std::uint32_t kStyles = 0x0028AEC0u, kStyle = 18u, kWeaponRow = 0x00283270u, kWeaponFiles = 0x00283070u, kSheets = 0x00282A30u, kSheet = 0x1Bu;
-constexpr std::uint32_t kPictureFile = 2165u;     // (second clothes for two players: with one nobody asks for it, as dw3_blue.cpp's)
+constexpr std::uint32_t kSecondBody = 0x00334A00u, kModeFlags = 0x002D0700u;   // player 2's officer, where 0x400 says that there is one
+// (the second clothes for two players of Meng Huo, Zhu Rong and Zhen Ji: with one player nobody asks for them, with two only for the players' own. dw3_blue.cpp has others.)
+constexpr std::pair<std::uint32_t, std::uint32_t> kPictureFiles[] = {{2165u, 35u}, {2166u, 36u}, {2167u, 30u}};
+// The officers of both players, twice the same with one player.
+std::array<std::uint32_t, 2> players() {
+    const std::uint32_t one = std::min<std::uint32_t>(ld32(kPlayerBody), 40u);
+    return {one, (ld32(kModeFlags) & 0x400u) ? std::min<std::uint32_t>(ld32(kSecondBody), 40u) : one};
+}
 constexpr std::array<int, 4> kOwnStyles = {17, 18, 21, 23};
 struct Arms {
     std::array<int, 24> row{}, model{}, style{};   // of each of DW2's motion sets: the row of weapons, the model's number, the style; -1 = none yet
     std::vector<std::uint32_t> rows, models, styles;   // that are free
     std::vector<int> load;                         // models no officer's body asks for
     std::uint64_t records = 0;                     // which of the 41 special models are ours, by number - 0x60
+    std::uint32_t picture = kPictureFiles[0].first;   // the file number their picture goes by
     std::uint64_t sheet = 0;                       // the picture's TEX0
 };
 Arms g_arms;
@@ -271,19 +279,24 @@ bool armed() {
 void arm() {
     g_arms = {};
     g_arms.row.fill(-1), g_arms.model.fill(-1), g_arms.style.fill(-1);
-    const std::uint32_t player = std::min<std::uint32_t>(ld32(kPlayerBody), 40u), first = ld16(kBodies + kBody * player + 0x10Cu);   // (his first two weapons; the third and the special one go by his number)
+    const auto both = players();
+    const auto own = [&](std::uint32_t row) {   // (a player's first two weapons; the third and the special one go by his number)
+        return std::any_of(both.begin(), both.end(), [&](std::uint32_t p) { const std::uint32_t first = ld16(kBodies + kBody * p + 0x10Cu); return row == first || row == first + 1; });
+    };
     std::array<bool, 64> used{};
     for (std::uint32_t i = 0; i < 9; ++i) used[ld8(0x0024F9D0u + i) & 63] = true;   // always loaded
-    used[ld8(kPeople + kPerson * player + 4) & 63] = true;
+    for (const std::uint32_t p : both) used[ld8(kPeople + kPerson * p + 4) & 63] = true;
     for (std::uint32_t i = 0; i < 2 * 255; ++i)
         if (const std::uint32_t r = kUnits + 32 * i; ld8(r + 0x10))
             for (const std::uint32_t at : {10u, 12u})
                 if (const std::uint32_t p = ld16(r + at); p < kPersons) used[ld8(kPeople + kPerson * p + 4) & 63] = true;
-    for (std::uint32_t i = 10; i < 48; ++i) if (i != first && i != first + 1) g_arms.rows.push_back(i);
-    for (std::uint32_t i = 0; i < 32; ++i) if (i != player) g_arms.models.push_back(0x60 + i);
+    for (std::uint32_t i = 10; i < 48; ++i) if (!own(i)) g_arms.rows.push_back(i);
+    for (std::uint32_t i = 0; i < 32; ++i) if (i != both[0] && i != both[1]) g_arms.models.push_back(0x60 + i);
     for (std::uint32_t i = 26; i < 38; ++i) if (!used[i]) g_arms.styles.push_back(i);
     put_bytes<std::uint64_t>(kSheets + 8 * kSheet, 0x2F00u | 0x13ull << 16 | 256ull << 32 | 256ull << 48);
-    redirect(kPictureFile, kWeaponPicture);
+    for (const auto &[file, body] : kPictureFiles)
+        if (body != both[0] && body != both[1]) { g_arms.picture = file; break; }
+    redirect(g_arms.picture, kWeaponPicture);
 }
 int weapon(std::uint32_t set) {   // -> the row of weapons of one of DW2's motion sets
     if (set >= 24) return -1;
@@ -361,9 +374,9 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
     for (const int row : row_of)
         if (row >= 0) used[static_cast<std::size_t>(row)] = true;
     // An officer who is on both sides (Lu Bu and Zhang Liao at Hu Lao Gate, who change sides) wears the same on either.
-    const std::uint32_t player = std::min<std::uint32_t>(ld32(kPlayerBody), kBodyRows - 1);
+    const auto players_own = players();
     for (std::uint32_t body = 0; body < 28; ++body)
-        if (theirs[body] && !others_officer[body] && body_of(body) == body && body != player && taken[body]) used[body] = theirs[body] = false;
+        if (theirs[body] && !others_officer[body] && body_of(body) == body && body != players_own[0] && body != players_own[1] && taken[body]) used[body] = theirs[body] = false;
     const auto body_row = [&](std::uint32_t body) {   // -1: no row is left
         if (row_of[body] >= 0) return row_of[body];
         const int twin = static_cast<int>(body < 28 ? body : 41 + body - 28);   // DW3's body of the same person or troop
@@ -805,7 +818,7 @@ bool on_break(Cpu &c, std::uint32_t pc) {
         return true;
     }
     case kPictureCue:   // the weapons' pictures are being loaded: the number of a third file, or 0
-        c.r[2].d[0] = g_on && g_arms.records ? kPictureFile : 0;
+        c.r[2].d[0] = g_on && g_arms.records ? g_arms.picture : 0;
         return true;
     case kPictureMade:
         g_arms.sheet = c.r[2].d[0];

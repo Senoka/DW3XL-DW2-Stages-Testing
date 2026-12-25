@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #if defined(__LLVM_INSTR_PROFILE_GENERATE)
@@ -61,6 +62,34 @@ constexpr KeyBinding kKeys[] = {
     {SDL_SCANCODE_RETURN, kStart},  {SDL_SCANCODE_BACKSPACE, kSelect},
 };
 
+// Player 2 on the same keyboard: the same keys two further to the right, and I J K L for the arrows. They count from the
+// first press of his Start on; until then there is no second controller, as ever.
+constexpr KeyBinding kKeys2[] = {
+    {SDL_SCANCODE_I, kUp},          {SDL_SCANCODE_K, kDown},        {SDL_SCANCODE_J, kLeft},
+    {SDL_SCANCODE_L, kRight},       {SDL_SCANCODE_C, kCross},       {SDL_SCANCODE_V, kCircle},
+    {SDL_SCANCODE_D, kSquare},      {SDL_SCANCODE_F, kTriangle},    {SDL_SCANCODE_E, kL1},
+    {SDL_SCANCODE_R, kR1},          {SDL_SCANCODE_3, kL2},          {SDL_SCANCODE_4, kR2},
+    {SDL_SCANCODE_P, kStart},       {SDL_SCANCODE_O, kSelect},
+};
+
+// The keys that are down. PS2_VIRTUAL_KEYS="<frame>:<key>[:<frames>] ..." (tests) presses more, by SDL's names of them.
+const Uint8 *keys_down() {
+    static const char *spec = std::getenv("PS2_VIRTUAL_KEYS");
+    const Uint8 *keys = SDL_GetKeyboardState(nullptr);
+    if (!spec) return keys;
+    static Uint8 all[SDL_NUM_SCANCODES];
+    std::memcpy(all, keys, sizeof all);
+    for (const char *p = spec; *p;) {
+        unsigned long long frame = 0;
+        unsigned frames = 4;
+        char name[16] = {};
+        if (std::sscanf(p, "%llu:%15[^: ]:%u", &frame, name, &frames) >= 2 && ps2::frame_count() >= frame && ps2::frame_count() < frame + frames) all[SDL_GetScancodeFromName(name)] = 1;
+        while (*p && *p != ' ') ++p;
+        while (*p == ' ') ++p;
+    }
+    return all;
+}
+
 struct PadBinding {
     SDL_GameControllerButton button;
     std::uint16_t mask;
@@ -80,8 +109,10 @@ SDL_Window *g_window = nullptr;
 SDL_Renderer *g_renderer = nullptr;
 SDL_Texture *g_texture = nullptr;
 SDL_AudioDeviceID g_audio = 0;
-// the keyboard drives the first controller port along with the first game controller, a second one is player 2
+// The keyboard drives the first controller port along with the first game controller, a second one is player 2. With the setting
+// first_controller=2 the first one is player 2 and the keyboard alone player 1 (a second one joins the keyboard).
 SDL_GameController *g_pads[2] = {};
+int g_first_port = 0;   // the port the first controller gets
 std::uint32_t g_tex_w = 0, g_tex_h = 0;
 std::uint64_t g_last = 0;
 std::vector<std::uint32_t> g_pixels;
@@ -304,32 +335,83 @@ void open_pad(int device) {
     const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(device);
     for (SDL_GameController *pad : g_pads)
         if (pad && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == id) return;
-    for (int port = 0; port < 2; ++port)
+    for (const int port : {g_first_port, 1 - g_first_port})
         if (!g_pads[port]) {
             g_pads[port] = SDL_GameControllerOpen(device);
+            std::fprintf(stderr, "[pad] a controller for player %d\n", port + 1);
             note_pad();
             return;
         }
 }
 
+// The setting may change while the game runs: the controllers change places then.
+void follow_setting() {
+    const int first = ps2::settings::get().first_controller == 2 ? 1 : 0;
+    if (first == g_first_port) return;
+    g_first_port = first;
+    std::swap(g_pads[0], g_pads[1]);
+    note_pad();
+    std::fprintf(stderr, "[pad] the first controller is player %d's\n", first + 1);
+}
+
+// PS2_VIRTUAL_PAD="<frame>:<button>[:<frames>] ..." (tests): a controller as SDL sees a real one, plugged in from the start.
+void virtual_pad() {
+    static const char *spec = std::getenv("PS2_VIRTUAL_PAD");
+    if (!spec) return;
+    static SDL_Joystick *stick = nullptr;
+    static std::vector<ps2::Press> presses;
+    if (!stick) {
+        const int device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+        stick = device < 0 ? nullptr : SDL_JoystickOpen(device);
+        if (!stick) return;
+        std::string word;
+        for (const char *c = spec;; ++c) {
+            if (*c && *c != ' ') {
+                word += *c;
+                continue;
+            }
+            ps2::Press p;
+            if (!word.empty() && ps2::parse_press(word, p)) presses.push_back(p);
+            word.clear();
+            if (!*c) break;
+        }
+    }
+    std::uint16_t mask = 0;
+    for (const ps2::Press &p : presses)
+        if (ps2::frame_count() >= p.frame && ps2::frame_count() < p.frame + p.frames) mask |= p.buttons;
+    for (const PadBinding &b : kPadButtons) SDL_JoystickSetVirtualButton(stick, b.button, (mask & b.mask) ? 1 : 0);
+}
+
 void poll_port(int port) {
     static bool plugged[2] = {};
+    static bool keyboard_joined = false;   // player 2 has pressed his Start on the keyboard
+    static std::uint64_t joined = 0;
     SDL_GameController *pad = g_pads[port];
-    if (port > 0 && plugged[port] != (pad != nullptr)) {
-        plugged[port] = pad != nullptr;
-        ps2::set_pad_connected(port, plugged[port]);
+    const Uint8 *keys = keys_down();
+    if (port > 0 && keys[SDL_SCANCODE_P] && !settings_page::open() && !std::exchange(keyboard_joined, true)) joined = ps2::frame_count();
+    if (const bool there = pad != nullptr || keyboard_joined; port > 0 && plugged[port] != there) {
+        plugged[port] = there;
+        ps2::set_pad_connected(port, there);
     }
     std::uint16_t pressed = 0;
     std::uint8_t l2 = 0xFF, r2 = 0xFF;
     std::uint8_t lx = 0x80, ly = 0x80, rx = 0x80, ry = 0x80;
     if (port == 0) {
-        const Uint8 *keys = SDL_GetKeyboardState(nullptr);
         for (const KeyBinding &b : kKeys)
             if (keys[b.key]) pressed |= b.button;
         if (keys[SDL_SCANCODE_LEFT]) lx = 0x00;
         if (keys[SDL_SCANCODE_RIGHT]) lx = 0xFF;
         if (keys[SDL_SCANCODE_UP]) ly = 0x00;
         if (keys[SDL_SCANCODE_DOWN]) ly = 0xFF;
+    } else if (keyboard_joined) {
+        for (const KeyBinding &b : kKeys2)
+            if (keys[b.key]) pressed |= b.button;
+        // The game takes a moment to see a new controller: the press that plugged it in lasts until then.
+        if (!pad && ps2::frame_count() - joined < 45) pressed |= kStart;
+        if (keys[SDL_SCANCODE_J]) lx = 0x00;
+        if (keys[SDL_SCANCODE_L]) lx = 0xFF;
+        if (keys[SDL_SCANCODE_I]) ly = 0x00;
+        if (keys[SDL_SCANCODE_K]) ly = 0xFF;
     }
     if (pad) {
         for (const PadBinding &b : kPadButtons)
@@ -373,6 +455,8 @@ void poll() {
         display_checked = SDL_GetPerformanceCounter();
         update_display_clock();
     }
+    follow_setting();
+    virtual_pad();
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) ps2::halt("window closed");

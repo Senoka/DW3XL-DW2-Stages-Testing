@@ -88,6 +88,7 @@ struct Values {
     std::uint32_t camera_speed = 5;      // how fast the right stick turns it, 1-10
     Effects effects{};                   // the effects on the battle's picture (settings_lists.hpp), all off
     std::uint32_t battle_sounds = 1;     // 0: every sound the game asks for, 1: calm, 2: livelier (dw3_sound.cpp)
+    std::uint32_t first_controller = 1;  // whose the first controller is: 1 = player 1, along with the keyboard, 2 = player 2, and the keyboard alone is player 1
     std::uint32_t ee_rate = 200;    // emulated CPU speed in percent of the PS2's, 100-300: at 100 a 120-person fight runs at half speed
 };
 // The squad size this battle was started with (0: no battle yet).

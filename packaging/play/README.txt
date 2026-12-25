@@ -69,9 +69,15 @@ Keyboard:  Enter = Start        Backspace = Select
            Z = Cross   X = Circle   A = Square   S = Triangle
            Q / W = L1 / R1      1 / 2 = L2 / R2
            (L2: health bars over people on and off. R2: small map, whole field or close up.)
-           Arrow keys = D-pad and left stick     I J K L = left stick
+           Arrow keys = D-pad and left stick
+Player 2:  P = Start (joins where the game says 2P PUSH START)      O = Select
+           C = Cross   V = Circle   D = Square   F = Triangle
+           E / R = L1 / R1      3 / 4 = L2 / R2      I J K L = D-pad and left stick
            F10 = settings page   F11 = fullscreen   F9 = disc tray
-Any gamepad that Windows recognises works too, in the window as well.
+Any gamepad that Windows recognises works too, in the window as well. The first one is player
+1's, along with the keyboard; a second one is player 2's. With one only, for player 2: choose
+Player 2 at "First controller" (in the window's Options, or F10 in the game). Then the keyboard
+is player 1's alone.
 
 ORIGINAL is loaded by itself when the game starts, so the main menu's ORIGINAL item is
 not needed. If you choose it anyway, it asks you to change discs: press F9 (the disc

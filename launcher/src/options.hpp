@@ -66,6 +66,7 @@ inline std::vector<Row> rows(const setup::Values &defaults) {
     all.push_back({"Screen", "F11 switches while you play.", {{"Window", {{"fullscreen", "0"}}}, {"Full screen", {{"fullscreen", "1"}}}}});
     all.push_back({"DW2 looks", "Who looks as in Dynasty Warriors 2 on its battlefields. Counts from the next start.",
                    {{"The enemy", {{"looks", "enemy"}}}, {"Your side", {{"looks", "mine"}}}, {"Both sides", {{"looks", "both"}}}, {"Nobody", {{"looks", "none"}}}}});
+    list("first_controller", "First controller", "Player 2 is for two people with one controller: the keyboard alone is player 1 then.", {{"1", "Player 1"}, {"2", "Player 2"}});
     list("widescreen", "Picture shape", "16:9 shows more at the sides.", {{"1", "16:9"}, {"0", "4:3, original"}});
     Row effects{"Effects", "Shadows, light, glow and haze. High and Ultra need a fast graphics card.", {}};
     for (int i = 0; i < static_cast<int>(ps2::settings::kPresetNames.size()); ++i) effects.choices.push_back({i ? ps2::settings::kPresetNames[i] : "Off, original", with_effects({}, i)});
