@@ -1,0 +1,210 @@
+Dynasty Warriors 3: Xtreme Legends with Dynasty Warriors 2 stages - TEST VERSION
+================================================================================
+
+This is an experiment, not the main game. Expect bugs and unfinished parts. The normal
+version is at https://github.com/Senoka/DW3XL-Recomp
+
+What is new here: the eight battlefields of Dynasty Warriors 2 with its armies, at the end
+of the list under Free Mode, Xtreme; and a new officer in Free Mode, Blue.
+Found a bug on them? Tell it here, not at the main project:
+https://github.com/Senoka/DW3XL-DW2-Stages-Testing/issues
+
+Keep it in a folder of its own. Never unpack it over the normal game. It has its own saves
+and settings and leaves those of the normal game alone.
+
+A native Windows version of the PS2 game, made on your PC from your own disc. It adds
+higher resolutions, 16:9, a wider field of view, longer view distances and bigger battles.
+
+Nothing of the game is in this download: no program, no models, sound, video or text. The
+setup translates the game's program from your disc image and compiles it here, with the
+small compiler that comes along. The rest is read from the image while you play.
+
+
+HOW TO START
+------------
+1. Unpack the whole download into a folder of its own, for example C:\Games\DW3XL DW2 Test.
+   (Do not start it from inside the zip.)
+2. Double-click "DW3XL with DW2 Stages TEST".
+   If Windows shows "Windows protected your PC", choose More info > Run anyway.
+3. The window looks for your disc images by itself. If it does not find them, drop them
+   on it, or press Choose.
+4. It makes the battlefields and builds the game, once. That takes about a minute on a fast PC and a few minutes
+   on an older one; a bar shows how far it is.
+5. Press Play.
+
+Nothing is installed on your PC and nothing is downloaded: it all stays in this folder.
+"Desktop shortcut" in the window makes a shortcut. Play.cmd starts the game without the
+window.
+
+
+THE DISC IMAGES
+---------------
+Images made from your own discs, USA releases, as .iso, .chd or .bin files:
+
+  Dynasty Warriors 3: Xtreme Legends (SLUS-20617, version 1.01)   the game itself
+  Dynasty Warriors 2 (SLUS-20079)                                  its battlefields and Blue
+  Dynasty Warriors 3 (SLUS-20277)                                  for ORIGINAL (not needed)
+
+The first two are needed. The one of Dynasty Warriors 2 is only read during the setup, and
+again when a new version comes; the others while you play.
+
+One merged image that holds both Dynasty Warriors 3 games works too. Without Dynasty Warriors 3 the game still
+runs, but ORIGINAL (its stages and officers in Musou and Free mode) cannot load.
+
+The window checks each image and says what is wrong with one it cannot use. The images
+are not copied: the game reads them where they are, so leave them in place. If you move
+one, the window asks for it again.
+
+
+WHAT YOUR PC NEEDS
+------------------
+Windows 10 or 11, 64-bit, and a graphics card with current drivers (DirectX 12 or
+Vulkan). A processor with 6 or more cores is recommended. 1.5 GB of free space for the
+setup. No other software is needed.
+
+
+KEYS
+----
+Keyboard:  Enter = Start        Backspace = Select
+           Z = Cross   X = Circle   A = Square   S = Triangle
+           Q / W = L1 / R1      1 / 2 = L2 / R2
+           Arrow keys = D-pad and left stick     I J K L = left stick
+           F10 = settings page   F11 = fullscreen   F9 = disc tray
+Any gamepad that Windows recognises works too, in the window as well.
+
+ORIGINAL is loaded by itself when the game starts, so the main menu's ORIGINAL item is
+not needed. If you choose it anyway, it asks you to change discs: press F9 (the disc
+tray) at each prompt; both discs are already in, so that is all it takes.
+
+Saves go to a PS2 memory card file: saves\dw3xl.ps2 (the layout PCSX2 uses). Back that
+file up to keep your progress. Empires campaigns are beside it: empires.sav, empires2.sav,
+empires3.sav. What Blue has gained is in blue.sav.
+
+
+EMPIRES (A HUGE WORK IN PROGRESS)
+---------------------------------
+Expect bugs, rough edges, missing features and balance that is off. Big parts of it will
+still change, and a later version may not be able to load today's campaigns. The rest of
+the game is finished.
+
+A mode of its own, on the main menu. Choose a kingdom and unite the land: each season your
+officers bring you proposals (recruit, drill, fortify, prepare tactics and more), then you
+invade a neighbour or defend against one, in a real battle with your own officers and as
+many soldiers as they have. In battle press START: UNIT INFO gives your officers orders,
+TACTICS uses what you prepared. A campaign saves itself.
+New Game also asks for the campaign's squad size, 10 to 50.
+
+
+WHO LOOKS AS IN DYNASTY WARRIORS 2
+----------------------------------
+On its battlefields the enemy does. "DW2 looks" under Options in the window changes that to
+your side, both sides or nobody.
+
+
+SETTINGS (Options in the window, F10 in the game, or settings.ini in this folder)
+---------------------------------------------------------------------------------
+Preset in the window sets everything at once: Original, Balanced (to start), Big battles
+and Everything. The main ones are also in the game: OPTIONS, then GRAPHICS at the bottom.
+
+  scale          internal resolution, 1 to 6 times 640x448 (2 to start; 5 is 4K class)
+  unit_limit     people drawn at once (0 = Auto: as many as hold 60 fps; 22 = original)
+  view_distance  scenery distance (1 = original)
+  squad_size     1 = original squads, 2 = up to 20 per squad, 3 = 20 per squad and twice
+                 the squads, 4 = up to 40 per squad, 5 = 50 per squad
+                 (bigger squads need a faster PC; counts from the next battle)
+  battle_size    people on the field at once, both armies (128 = original)
+  ee_rate        emulated CPU speed in percent; raise it when big crowds run slow
+  soldier_fighters
+                 how many soldiers may fight one enemy soldier at once (5 = original,
+                 10 to start, 0 = no limit); above 5 soldiers also spread out over
+                 the enemies near them, fight whoever is beside them and don't
+                 pace about
+  fx_edges       anti-aliasing: 1 simple, 2 high (FSR 2). fx_upscaling draws battles smaller and
+                 makes the whole picture of several, for slower graphics cards: 1 to 3
+  fx_dlss        1: NVIDIA DLSS 4.5 does both instead. GeForce RTX, after a restart
+  button_icons   the buttons in the menus: 0 as your controller is, 1 PlayStation, 2 Xbox
+  fx_...         effects on the battle's picture: shadows, lighting, glow, haze, colors and so
+                 on. In the game: Options, GRAPHICS, then R1 or L1. All off to start; the
+                 PRESET row sets them together. High and Ultra need a fast graphics card
+  battle_sounds  how much of a big battle is heard at once: 1 = calm (to start), 2 = livelier,
+                 0 = every swing, hit and shout. What you do is always heard
+  camera_angle   raises the battle camera, 0 (original) to 5. The right stick turns it, and
+                 tips it up and down; camera_speed (1 to 10) is how fast
+  widescreen, fov, fsr, soldier_models, cpu_threads: explained in settings.ini
+
+Resolution and widescreen apply after restarting; squad and battle sizes need
+a new battle.
+
+With 50 per squad, fewer squads fit on the field at once (battle_size 1000 holds about
+twenty), so the rest of each army waits on the map until others fall.
+
+If the title bar shows under 60 fps in big fights, lower unit_limit or scale, or set
+unit_limit to 0 (Auto).
+
+
+SHADERS
+-------
+All of the graphics card's programs are made ready when the game starts. The first start, or
+the first after a new graphics driver, can take a few seconds longer; the title bar shows how
+far it is. After that they come from your driver's cache and from shader_cache.bin, beside
+settings.ini. That file can be deleted at any time: it is made again.
+
+
+UPDATING FROM AN OLDER VERSION
+------------------------------
+Close the game and unpack the new download over the old folder. Saves, settings and the
+places of your discs stay.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+- ORIGINAL missing from Musou or Free mode: Dynasty Warriors 3 was not added. Do that
+  under Discs in the window.
+- The building stops: press Try again; what is done already is kept. The reason is in
+  game\logs\build.log. A virus scanner can be in the way of the compiler.
+- The game does not start, or stops: the window shows the reason and the end of the log;
+  the whole log is game\logs\play.log. Updating the graphics driver fixes most start-up
+  failures.
+- "Windows did not let the game start": a virus scanner or Windows 11's Smart App Control
+  blocks programs without a paid signature.
+- A short slowdown the first time something new happens in a battle is normal.
+- Start over: delete game\data. Your saves and settings stay.
+
+To remove it all, delete this folder and the desktop shortcut.
+
+
+WHAT IS IN THIS FOLDER
+----------------------
+  DW3XL with DW2 Stages TEST.exe   what you start
+  Play.cmd              starts the game without the window
+  game\                 what the setup makes the game with (game\make), libraries (SDL2,
+                        wgpu-native) and the patch lists
+  game\dw2\             what the battlefields are made with, a small Python among it
+  LICENSES\             licences of everything included
+Created when you play:
+  settings.ini          your settings
+  saves\                your memory card
+  game\data\            the game, made from your disc images (do not share it)
+  game\logs\            logs of the last few starts
+
+
+CREDITS AND LEGAL
+-----------------
+- Recompiler and runtime: ps2-web-recomp by snuri00 (MIT licence),
+  https://github.com/snuri00/ps2-web-recomp, with changes for Windows and for this game.
+  Its MPEG tables are adapted from Play! (BSD 2-clause). The .chd decoders are from
+  ps2-native-recomp by exoteric33 (MIT licence).
+- Game patches: the Dynasty Warriors 3 XL patch collection by Michael of the Musou
+  Warriors Discord and the authors credited in it, with further options added.
+- Python, numpy and Pillow (their licences are in game\dw2\python).
+- SDL2 (zlib licence), wgpu-native (MIT or Apache 2.0). FSR 1 is AMD FidelityFX Super
+  Resolution 1.0.
+- The window's picture is painted by launcher\art\paint.py; nothing in it is from the game.
+
+Dynasty Warriors is a trademark of KOEI TECMO GAMES; PlayStation is a trademark of Sony
+Interactive Entertainment. This project is not affiliated with or endorsed by either.
+What the setup makes in game\data is a translation of the game's own code: it is for you
+only. Do not pass it on. It all comes with no warranty.
+
+This software uses NVIDIA DLSS. (c) NVIDIA Corporation. NVIDIA, NVIDIA GeForce RTX, NVIDIA RTX and
+DLSS are trademarks of NVIDIA Corporation. Its licence is in LICENSES.

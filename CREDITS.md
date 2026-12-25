@@ -12,8 +12,11 @@
 - **AMD**: FidelityFX Super Resolution 1.0 and 2.2 (MIT, notice in `ps2-web-recomp/runtime/src/gs/gpu/FSR2-NOTICE`).
 - **Claude** (Anthropic) and **Codex** (OpenAI) wrote much of the code and the patches, directed and tested by the project's owner.
 
-Used to build it, each under its own licence: [SDL2](https://www.libsdl.org), [wgpu-native](https://github.com/gfx-rs/wgpu-native) (with three
+In the download, each under its own licence: [SDL2](https://www.libsdl.org), [wgpu-native](https://github.com/gfx-rs/wgpu-native) (with three
 functions added, `dlss/native-access.rs`), Microsoft's [DirectX Shader Compiler](https://github.com/microsoft/DirectXShaderCompiler) and
-parts of [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) with [LLVM](https://llvm.org) and [mingw-w64](https://www.mingw-w64.org).
+parts of [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) with [LLVM](https://llvm.org) and [mingw-w64](https://www.mingw-w64.org),
+and [Python](https://www.python.org) with [numpy](https://numpy.org) and [Pillow](https://python-pillow.github.io), which convert the battlefields.
+
+The window's picture and emblem are painted by `launcher/art/paint.py`; nothing in them comes from the game.
 
 Dynasty Warriors 2, 3 and Xtreme Legends were made by Omega Force and published by Koei.

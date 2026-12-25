@@ -6,7 +6,17 @@
 >
 > **Just want to play? Get the normal version: [Senoka/DW3XL-Recomp](https://github.com/Senoka/DW3XL-Recomp).**
 
-There is no ready-made download here, only the source. Keep it in a folder of its own, apart from a normal copy: it has its own saves and settings.
+## Install and play
+
+1. Download [DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe](../../releases/download/test-1/DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe) and open it. If Windows shows "Windows protected your PC", choose
+   *More info > Run anyway*.
+2. Press **Install**. It gets a folder, a shortcut, saves and settings of its own and leaves a normal copy alone.
+3. The window looks for your disc images. It needs **Dynasty Warriors 3: Xtreme Legends** and **Dynasty Warriors 2**; Dynasty Warriors 3 is extra.
+4. It makes the battlefields and builds the game from them, once. That takes from about a minute to a few minutes.
+5. Press **Play**. The new battlefields are the last eight rows of *Free Mode > Xtreme*.
+
+Rather no installing? The [zip](../../releases/download/test-1/DW3XL-DW2-Stages-TEST-Windows-x64.zip) is the same: unpack it into a new, empty folder, never over the normal game.
+Windows 10 or 11, 64-bit. Nothing else to download.
 
 ## What is different from the main game
 
@@ -26,15 +36,17 @@ There is no ready-made download here, only the source. Keep it in a folder of it
 
 ## You need your own copies
 
-Nothing of any game is in here: no code, models, stages, textures or sounds. Everything is made on your PC, from your own discs (USA releases):
+Nothing of any game is in here: no code, models, stages, textures or sounds. Everything is made on your PC, from your own discs (USA releases, as `.iso`, `.chd` or `.bin`):
 
 | Disc | For |
 | --- | --- |
 | Dynasty Warriors 3: Xtreme Legends (SLUS-20617) | the game itself |
-| Dynasty Warriors 2 (SLUS-20079), as `.iso` or `.bin` | the battlefields and Blue; without it this is the normal game |
+| Dynasty Warriors 2 (SLUS-20079) | the battlefields and Blue; only read during the setup |
 | Dynasty Warriors 3 (SLUS-20277), if you have it | its stages and officers (ORIGINAL) |
 
-## Building it
+## Building it from the source
+
+Only for those who want to change it. The download above does all of this by itself.
 
 1. Put the tools into `tools/`: [LLVM](https://github.com/llvm/llvm-project/releases) as `llvm`,
    [SDL2 2.32.10](https://github.com/libsdl-org/SDL/releases) (the VC package) as `SDL2-2.32.10`, and
@@ -44,7 +56,10 @@ Nothing of any game is in here: no code, models, stages, textures or sounds. Eve
 3. Drop your Dynasty Warriors 2 disc image on `Add Dynasty Warriors 2.cmd`. It takes less than a minute.
 4. Start `Play.cmd`.
 
-By default the enemy has Dynasty Warriors 2's looks. For your side or both, set `PS2_DW2_UNITS` to `mine`, `both` or `none` in `Play.cmd`.
+On these fields the enemy has Dynasty Warriors 2's looks. *DW2 looks* under Options in the window changes that to your side, both or nobody (from the
+source: `PS2_DW2_UNITS` in `Play.cmd`).
+
+`packaging/make_play_package.ps1` makes the download, as in the main project.
 
 ## Where things are
 
@@ -54,6 +69,7 @@ By default the enemy has Dynasty Warriors 2's looks. For your side or both, set 
 | `ps2-web-recomp/runtime/src/dw3_dw2.cpp` | The battlefields in the game |
 | `ps2-web-recomp/runtime/src/dw3_dw2_script.cpp` | What happens in their battles, written after the original's behaviour |
 | `ps2-web-recomp/runtime/src/dw3_blue.cpp` | Blue |
+| `launcher`, `packaging` | The setup window and the download |
 | everything else | As in [the main project](https://github.com/Senoka/DW3XL-Recomp), version 1.8.1 |
 
 Found a bug on these stages or with Blue? Report it **here**, not at the main project.

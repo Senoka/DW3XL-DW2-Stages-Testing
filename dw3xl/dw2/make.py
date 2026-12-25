@@ -13,7 +13,7 @@ SHA256 = 'bf00877b182803d77ad27f524f27746e5e1187d577973dfb4af5c2b43cbf5abd'
 class Disc:
     """The files of a disc image: 2048 bytes a sector (.iso) or a raw track (.bin)."""
     def __init__(self, path):
-        self.f = open(path, 'rb')
+        self.f = source.image(path, 'dw2')
         for self.stride, self.skip in ((2048, 0), (2352, 24), (2352, 16)):
             self.f.seek(16 * self.stride + self.skip)
             if self.f.read(6) == b'\x01CD001': break
@@ -131,4 +131,4 @@ if __name__ == '__main__':
     if not source.XL_PROGRAM.exists() or not Path(source.XL_DISC or '-').is_file(): sys.exit('Run Install.cmd first: the Dynasty Warriors 3: Xtreme Legends disc is needed too.')
     disc = take(sys.argv[1])
     put(source.WORK / 'assets/blue/BLUE.PS2', body()); put(source.WORK / 'assets/blue/BLUE.TIM', texture(*disc)); print('Blue made')
-    sys.exit(subprocess.call([sys.executable, '-W', 'ignore', str(Path(__file__).parent / 'pack.py'), str(source.OUT)]))
+    sys.exit(subprocess.call([sys.executable, '-X', 'utf8', '-W', 'ignore', str(Path(__file__).parent / 'pack.py'), str(source.OUT)]))

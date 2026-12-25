@@ -3,7 +3,7 @@ import struct,sys
 import source
 XL,OR=source.XL_DISC,source.DW3_DISC
 def root(path):
-    f=open(path,'rb'); f.seek(16*2048); p=f.read(2048); lba,=struct.unpack_from('<I',p,158); n,=struct.unpack_from('<I',p,166)
+    f=source.image(path,'xl'); f.seek(16*2048); p=f.read(2048); lba,=struct.unpack_from('<I',p,158); n,=struct.unpack_from('<I',p,166)
     f.seek(lba*2048); d=f.read(n); o=0; r={}
     while o<n:
         l=d[o]
