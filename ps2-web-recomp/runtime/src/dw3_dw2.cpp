@@ -25,6 +25,10 @@
 // its files. So for that army each DW2 body gets a row of kBodies nobody else in the battle uses, whose files are ours,
 // and its people's rows name it; somebody who is on both sides gets a row of his own. (dress)
 //
+// PORTRAITS go by the number of the body (kFaces, 57 of them). Whoever wears a DW2 body has one drawn from it, in his army's
+// colours (dw3xl/dw2/faces.py): it is put in the place of his row's when the game is about to draw that. Rows 57 and 58
+// have no portrait; they get the place of an officer who is not there. (portrait)
+//
 // PS2_DW2_OPEN=1 opens every gate ten seconds into the battle; PS2_DW2_WEAK=1: their captains
 // and the enemy's commander fall at the first blow; PS2_DW2_LOG=3 tells each move of the player, PS2_DW2_MUSOU=1 keeps his gauge full; for tests also PS2_DW2_AT=x,y,z,to x,to z,frame:
 // puts the player there, facing that way.
@@ -65,7 +69,7 @@ constexpr std::uint32_t kRowStage = 0x060F0D00u, kRowSides = 0x060F0C00u, kRowSi
 constexpr std::uint32_t kListKind = 0x002D0388u, kXtremeList = 0x11u, kNoStage = 23u, kMostRows = 64u;
 // The words for a row's sides ("Allied Forces"): the list looks up a byte at kSideNames + 4 * stage + side. Ours are at
 // kOurNames, and the row's sides are how far those are from there.
-constexpr std::uint32_t kSideNames = 0x0028B850u, kOurNames = 0x060F0E00u, kForceCue = 0x0015A90Cu;
+constexpr std::uint32_t kSideNames = 0x0028B850u, kOurNames = 0x060F0E00u, kForceCue = 0x0015A90Cu, kFaceCue = 0x001C38CCu, kPanelCue = 0x001D0F00u;
 constexpr std::uint32_t kFiles = 0x00290CF0u, kBigFile = 0x0024B148u, kNone = 0xC2Du;
 constexpr std::uint32_t kUnits = 0x002FB4E0u, kArmyBytes = 255u * 32u, kWays = 0x00301DC0u, kOpening = kGp - 0x78B8u;
 
@@ -92,6 +96,12 @@ constexpr std::uint8_t kForces[kStages][2] = {{0, 5}, {1, 13}, {7, 14}, {11, 7},
 std::vector<std::uint8_t> g_pack;
 constexpr std::uint32_t kPeople = 0x00253B80u, kPerson = 15u, kPersons = 402u, kBodies = 0x0024B170u, kBody = 0x110u, kBodiesFiles = 0xF4u, kPlayerBody = 0x00334970u;
 constexpr int kOurBodies = 39, kBodyRows = 59, kEnd = 57;   // (57 ends the lists)
+constexpr std::uint32_t kFaces = 0x0046FAD0u, kFacePalettes = 0x0046F900u, kFaceBytes = 0x1400u, kPaletteBytes = 0x400u;
+constexpr int kPortraits = kOurBodies * 2 + 12;   // the number of that part after the stages'
+struct Face { int body = -1; std::uint32_t colour = 0, slot = 0; };
+std::array<Face, kBodyRows> g_face{};             // of each row of kBodies that has a DW2 body
+struct Held { std::uint32_t at = 0; std::vector<std::uint8_t> was, ours; };
+std::vector<Held> g_held;                         // portraits: what was there, what we wrote
 std::array<int, kOurBodies> g_row_of{};   // the row each DW2 body has in this battle, or -1
 bool g_tried = false, g_on = false;
 int g_first_row = -1, g_stage = 1, g_side = 0, g_frame = 0;
@@ -131,6 +141,45 @@ void put(std::uint32_t at, std::uint32_t value) {
 void undress() {
     for (std::size_t i = g_dressed.size(); i-- > 0;) st8(g_dressed[i].first, static_cast<std::uint8_t>(g_dressed[i].second));
     g_dressed.clear();
+    for (std::size_t i = g_held.size(); i-- > 0;) {   // only where ours still is: the game loads its pictures as it likes
+        const Held &h = g_held[i];
+        bool ours = true;
+        for (std::uint32_t n = 0; n < h.ours.size() && ours; ++n) ours = ld8(h.at + n) == h.ours[n];
+        for (std::uint32_t n = 0; n < h.was.size() && ours; ++n) st8(h.at + n, h.was[n]);
+    }
+    g_held.clear();
+    g_face.fill({});
+}
+void hold(std::uint32_t at, const std::uint8_t *from, std::uint32_t bytes) {
+    std::vector<std::uint8_t> ours(from, from + bytes);
+    auto it = std::find_if(g_held.begin(), g_held.end(), [&](const Held &h) { return h.at == at; });
+    bool same = it != g_held.end();
+    for (std::uint32_t n = 0; n < bytes && same; ++n) same = ld8(at + n) == it->ours[n];
+    if (!same) {   // the first time, or the game has loaded its own again
+        if (it == g_held.end()) it = g_held.insert(it, Held{at, {}, {}});
+        it->was.resize(bytes);
+        for (std::uint32_t n = 0; n < bytes; ++n) it->was[n] = static_cast<std::uint8_t>(ld8(at + n));
+    } else if (it->ours == ours) return;
+    for (std::uint32_t n = 0; n < bytes; ++n) st8(at + n, ours[n]);
+    it->ours = std::move(ours);
+}
+// The portrait the game is about to draw: -> its place, with the right picture in it.
+std::uint32_t portrait(std::uint32_t row) {
+    if (!g_on || row >= g_face.size() || g_face[row].body < 0) return row;
+    const Face &f = g_face[row];
+    const std::size_t at = 8 + static_cast<std::size_t>(kStages) * kParts * 8 + static_cast<std::size_t>(kPortraits) * 8;
+    const std::uint32_t offset = word(at), counts = word(offset + 4 * static_cast<std::uint32_t>(f.body)), sets = counts >> 16;
+    if (!offset || !sets) return f.slot;
+    const std::size_t from = offset + 0x100 + static_cast<std::size_t>((counts & 0xFFFF) + std::min(f.colour, sets - 1)) * (kFaceBytes + kPaletteBytes);
+    const std::uint32_t picture = ld32(kFaces + 4 * f.slot), colours = ld32(kFacePalettes + 8 * f.slot), grey = ld32(kFacePalettes + 8 * f.slot + 4);
+    if (from + kFaceBytes + kPaletteBytes > g_pack.size() || !picture || !colours || !grey) return f.slot;
+    const std::uint8_t *p = &g_pack[from], *c = p + kFaceBytes;
+    std::array<std::uint8_t, kPaletteBytes> g{};
+    for (std::size_t i = 0; i < kPaletteBytes; i += 4) g[i] = g[i + 1] = g[i + 2] = static_cast<std::uint8_t>((c[i] + c[i + 1] + c[i + 2]) / 3), g[i + 3] = c[i + 3];
+    hold(picture + 0x80, p, kFaceBytes);
+    hold(colours + 0x80, c, kPaletteBytes);
+    hold(grey + 0x80, g.data(), kPaletteBytes);
+    return f.slot;
 }
 void leave() {
     undress();
@@ -173,6 +222,7 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
     const std::uint32_t looks = word(extra + kOurBodies * 2 * 8), who = part(g_stage, side == g_side ? who_0 : who_1).first;
     const std::uint32_t ours = kUnits + static_cast<std::uint32_t>(side) * kArmyBytes, others = kUnits + static_cast<std::uint32_t>(1 - side) * kArmyBytes;
     std::array<bool, kPersons> theirs{}, taken{};
+    std::array<int, kBodyRows> others_officer{};   // how many of the other side's people wear an officer's body: only the officer himself = he changes sides
     std::array<bool, kBodyRows> used{};
     const auto person = [](std::uint32_t p) { return kPeople + kPerson * p; };
     const auto body_of = [&](std::uint32_t p) { return static_cast<std::size_t>(std::min<std::uint32_t>(ld8(person(p) + 2), kBodyRows - 1)); };
@@ -182,6 +232,7 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
             if (const std::uint32_t p = ld16(r + at); ld8(r + 0x10) && p < kPersons) {
                 theirs[p] = true;
                 if (!both) used[body_of(p)] = true;
+                if (body_of(p) != p) others_officer[body_of(p)] = 1;
             }
             if (const std::uint32_t p = ld16(q + at); ld8(q + 0x10) && p < kPersons) taken[p] = true;
         }
@@ -193,7 +244,11 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
     auto &row_of = g_row_of;
     for (const int row : row_of)
         if (row >= 0) used[static_cast<std::size_t>(row)] = true;
-    const auto body_row = [&](std::uint32_t body) {
+    // An officer who is on both sides (Lu Bu and Zhang Liao at Hu Lao Gate, who change sides) wears the same on either.
+    const std::uint32_t player = std::min<std::uint32_t>(ld32(kPlayerBody), kBodyRows - 1);
+    for (std::uint32_t body = 0; body < 28; ++body)
+        if (theirs[body] && !others_officer[body] && body_of(body) == body && body != player && taken[body]) used[body] = theirs[body] = false;
+    const auto body_row = [&](std::uint32_t body) {   // -1: no row is left
         if (row_of[body] >= 0) return row_of[body];
         const int twin = static_cast<int>(body < 28 ? body : 41 + body - 28);   // DW3's body of the same person or troop
         int row = used[static_cast<std::size_t>(twin)] ? -1 : twin;
@@ -201,7 +256,10 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
         // (files 6 and 7 of its row): there only the officer himself fits.
         for (int k = 0; row < 0 && k < 18; ++k)
             if (const int c = k < 7 ? 52 + k : 41 + (k - 7); !used[static_cast<std::size_t>(c)]) row = c;
-        if (row < 0) return row_of[body] = twin;
+        if (row < 0) {
+            std::fprintf(stderr, "[dw2] side %d: no room for DW2 body %u\n", side, body);
+            return -1;
+        }
         used[static_cast<std::size_t>(row)] = true;
         const std::uint32_t to = kBodies + kBody * static_cast<std::uint32_t>(row), from = kBodies + kBody * static_cast<std::uint32_t>(twin);
         const std::uint32_t model = ld16(to + kBodiesFiles), picture = ld16(to + kBodiesFiles + 4);
@@ -220,16 +278,21 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
     std::array<int, 256> person_of;    // of each DW2 unit
     std::array<bool, kPersons> done{};   // rows that have a unit's looks already
     person_of.fill(-1);
-    for (std::uint32_t i = 0; i < 2 * 255; ++i) {   // the officers with bodies of their own first: they keep their rows
-        const std::uint32_t squad = i % 255, r = ours + 32 * squad;
+    // First the officers whose own rows are free, then the troops (there is always room for all of theirs), then the officers
+    // who need another row. Who finds none stays as DW3XL has him, colours and all.
+    for (std::uint32_t i = 0; i < 3 * 255; ++i) {
+        const std::uint32_t squad = i % 255, round = i / 255, r = ours + 32 * squad;
         if (!ld8(r + 0x10)) continue;
         for (std::uint32_t k = 0; k < 2; ++k) {
             const std::uint32_t unit = g_pack[who + 2 * squad + k];
             const std::uint8_t *look = &g_pack[looks + 4 * unit];   // body, colour, movements
-            if (unit > 253 || look[0] >= kOurBodies || (look[0] < 28) != (i < 255)) continue;
+            if (unit > 253 || look[0] >= kOurBodies || (look[0] < 28) != (round != 1)) continue;
+            if (round == 0 && row_of[look[0]] < 0 && used[look[0]]) continue;
             if (person_of[unit] < 0) {
                 std::uint32_t p = ld16(r + 10 + 2 * k);
                 if (p >= kPersons) continue;
+                const int row = body_row(look[0]);
+                if (row < 0) continue;
                 if (theirs[p] || done[p]) {   // a row nobody here uses
                     std::uint32_t free = kPersons - 1;
                     while (free > 250 && (theirs[free] || taken[free])) --free;
@@ -237,10 +300,18 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
                     taken[p = free] = true;
                 }
                 done[p] = true;
-                put8(person(p) + 2, static_cast<std::uint32_t>(body_row(look[0])));
+                put8(person(p) + 2, static_cast<std::uint32_t>(row));
                 put8(person(p) + 3, look[1]);
                 if (look[0] >= 28 && look[2] >= 14 && look[2] < 24) put8(person(p) + 4, look[2]);
                 person_of[unit] = static_cast<int>(p);
+                if (Face &f = g_face[static_cast<std::size_t>(row)]; f.body < 0) {
+                    f = {look[0], look[1], static_cast<std::uint32_t>(row)};
+                    for (std::uint32_t k = 0; row >= 57 && k < 41; ++k)   // (the table of portraits ends at 56)
+                        if (!used[k] && !theirs[k] && !taken[k] && std::none_of(g_face.begin(), g_face.end(), [&](const Face &o) { return o.body >= 0 && o.slot == k; })) {
+                            f.slot = k;
+                            break;
+                        }
+                }
             }
             st16(r + 10 + 2 * k, static_cast<std::uint16_t>(person_of[unit]));
         }
@@ -479,6 +550,18 @@ bool on_break(Cpu &c, std::uint32_t pc) {
             std::fprintf(stderr, "[dw2] in memory: terrain %08X cells %08X models %08X materials %08X, ground %08X, objects %08X, solids %08X\n", ld32(kGp - 0x7B98), ld32(kGp - 0x7BA8), ld32(kGp - 0x7BC0),
                          ld32(kGp - 0x7BBC), ld32(kGp - 0x7AD8), ld32(0x002D0704), ld32(0x002D05EC));
         }
+        if (std::getenv("PS2_DW2_LOG") && g_frame % 300 == 299) {   // (tests: who of the soldiers and officers near does not wear what his army should)
+            std::array<std::array<int, 2>, 2> worn{};   // side; DW2's, DW3XL's
+            const std::uint32_t pool = ld32(0x002D0640u);
+            for (std::uint32_t i = 1; pool > 0x00100000u && i < 1019; ++i) {
+                const std::uint32_t who = pool + 0x290 * i, side = ld8(who + 0x234), row = ld8(who + 0x242);
+                if (side > 1 || row >= g_face.size() || static_cast<std::int16_t>(ld16(who + 0x21C)) <= 0) continue;
+                const bool ours = g_face[row].body >= 0;
+                ++worn[side][!ours];
+                if (ours != (side == 1)) std::fprintf(stderr, "[looks] f%d side %u body %u colour %u name %u, squad %u man %u\n", g_frame, side, row, ld8(who + 0x243), ld8(who + 0x241), ld8(who + 0x239), ld8(who + 0x23A));
+            }
+            std::fprintf(stderr, "[looks] f%d side 0: %d DW2, %d DW3XL; side 1: %d DW2, %d DW3XL\n", g_frame, worn[0][0], worn[0][1], worn[1][0], worn[1][1]);
+        }
         if (static int n = 0; std::getenv("PS2_DW2_LOG") && ++n % (std::atoi(std::getenv("PS2_DW2_LOG")) > 1 ? 4 : n < 400 ? 25 : 200) == 1) {
             std::fprintf(stderr, "[dw2] people:");
             const std::uint32_t mine = ld32(0x0033496Cu), army = ld32(0x00334974u), record = kUnits + (army * 255 + mine) * 32, squad = 0x002F2570u + (army * 255 + mine) * 0x48;
@@ -494,6 +577,15 @@ bool on_break(Cpu &c, std::uint32_t pc) {
         if (!g_on) return false;
         c.r[2].d[0] = kForces[g_stage][(c.r[4].w[0] & 1) ^ static_cast<std::uint32_t>(g_side)];
         return true;
+    case kFaceCue:
+        c.r[17].d[0] = portrait(c.r[4].w[0]);
+        return true;
+    case kPanelCue: {
+        const std::uint32_t who = c.r[16].w[0], row = ld8(who + 0x242);
+        if (g_on && row < g_face.size()) g_face[row].colour = ld8(who + 0x243);
+        c.r[2].d[0] = row;
+        return true;
+    }
     case kVerdictCue:
         if (!g_on) return false;
         c.r[4].d[0] = 9;

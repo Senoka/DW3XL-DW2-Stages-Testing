@@ -782,6 +782,8 @@ EMPIRES_CODE = {
     0x174060: (0x0C05D33C, 0x0C000000 | 0x0606BCB0 >> 2),   # jal 0x174CF0 (the stage's story: when this, then that) -> the cave
     0x1F0C7C: (0x8F828F40, 0x0000000D),   # lw v0,-0x70C0(gp) (once a frame in UNIT INFO) -> break
     0x216624: (0x0000882D, 0x0000000D),   # move s1,zero (the map's figures of the officers are drawn) -> break
+    0x1C38CC: (0x0080882D, 0x0000000D),   # move s1,a0 (the portrait of body a0 is drawn) -> break
+    0x1D0F00: (0x92020242, 0x0000000D),   # lbu v0,0x242(s0) (the body of the enemy the panel shows, s0 = he) -> break
     0x15A90C: (0x90420000, 0x0000000D),   # lbu v0,(v0) (which force a side is, for its name) -> break
     0x220C80: (0x84244AF4, 0x0000000D),   # lh a0,0x4AF4(at) (the mode, for how a battle is won) -> break
 }

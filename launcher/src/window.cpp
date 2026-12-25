@@ -1547,6 +1547,8 @@ private:
             {{L"Z"}, L"Cross  /  A", L"Jump, get on a horse, confirm"},
             {{L"Q"}, L"L1  /  LB", L"Guard, camera behind you"},
             {{L"W"}, L"R1  /  RB", L"Bow"},
+            {{L"1"}, L"L2  /  LT", L"Health bars over people on and off"},
+            {{L"2"}, L"R2  /  RT", L"Small map: whole field or close up"},
             {{L"Enter"}, L"Start", L"Pause"},
             {{L"Backspace"}, L"Select  /  Back", L"Select"},
             {{L"F10"}, L"", L"All settings, in the game"},
@@ -1560,7 +1562,7 @@ private:
             for (const wchar_t *k : l.keys) x = cap(x, y, k);
             text(l.pad, RectF(kLeft + 196, y, kLeft + 370, y + 28), kText, 15, hue(kPale));
             text(l.what, RectF(kLeft + 384, y, kLeft + 690, y + 28), kText, 15.5f, hue(kCream));
-            y += 37.2f;
+            y += 31.6f;
         }
         footer(false);
     }

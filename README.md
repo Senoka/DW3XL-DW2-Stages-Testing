@@ -8,14 +8,14 @@
 
 ## Install and play
 
-1. Download [DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe](../../releases/download/test-1/DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe) and open it. If Windows shows "Windows protected your PC", choose
+1. Download [DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe](../../releases/download/test-2/DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe) and open it. If Windows shows "Windows protected your PC", choose
    *More info > Run anyway*.
 2. Press **Install**. It gets a folder, a shortcut, saves and settings of its own and leaves a normal copy alone.
 3. The window looks for your disc images. It needs **Dynasty Warriors 3: Xtreme Legends** and **Dynasty Warriors 2**; Dynasty Warriors 3 is extra.
 4. It makes the battlefields and builds the game from them, once. That takes from about a minute to a few minutes.
 5. Press **Play**. The new battlefields are the last eight rows of *Free Mode > Xtreme*.
 
-Rather no installing? The [zip](../../releases/download/test-1/DW3XL-DW2-Stages-TEST-Windows-x64.zip) is the same: unpack it into a new, empty folder, never over the normal game.
+Rather no installing? The [zip](../../releases/download/test-2/DW3XL-DW2-Stages-TEST-Windows-x64.zip) is the same: unpack it into a new, empty folder, never over the normal game.
 Windows 10 or 11, 64-bit. Nothing else to download.
 
 ## What is different from the main game
@@ -26,6 +26,16 @@ Windows 10 or 11, 64-bit. Nothing else to download.
 - **Dynasty Warriors 2's soldiers and officers**, as the enemy army on those fields.
 - **Blue**, a new playable officer in Free Mode: the blue general of Dynasty Warriors 2's opening film, with a Dynasty Warriors 2 move set.
 - Skin and metal effects on all of them, and rain puddles that can be seen from far away.
+
+## New in Test 2
+
+- Stairs can be climbed on foot, on all battlefields. Only horses stop at them, as in Dynasty Warriors 2.
+- Boxes and pots are there, can be broken, and have their items in them (nearly 700 on the eight battlefields). Before, most were missing and the others could not be broken.
+- The enemy's soldiers wear their army's colours: no more brown archers among Dong Zhuo's purple ones.
+- The enemy's panel shows the right face for everybody. The portraits are made from Dynasty Warriors 2's own models.
+- The list of keys in the window says what L2 and R2 do.
+
+Have you got Test 1? Install over it: saves and settings stay.
 
 ## Not done yet
 

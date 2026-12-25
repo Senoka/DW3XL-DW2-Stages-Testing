@@ -100,8 +100,13 @@ def cells(hills,mat,gobs,sea=()):
 G3=np.dtype([('m','<f4',(4,4)),('p2','<f4',4),('r','<f4',4),('b0','<f4',4),('b1','<f4',4),('w80','<u4',3),('model','<u2'),('u8e','<u2'),
              ('fl','<u4'),('k','u1',4),('f98','<f4'),('k2','u1',4)])
 def hidden(g):
-    """What DW2 does not show until a script or a blow does (dw2-format.md 4a): events, flying pieces, things that fall."""
-    return g['type'] in (3,4,6) or (g['type']==1 and g['sub']==5) or (g['type']==2 and g['b17']!=0)
+    """What DW2 does not show until a script or a blow does (dw2-format.md 4a): events, flying pieces, things that fall.
+    A box or pot (kind 2) is always there: b17 is the flag it waits for, 100 or 0 = there from the start (0x29D850, and DW2's
+    memory in battle); b16 is what is in it (0x29D354)."""
+    return g['type'] in (3,4,6) or (g['type']==1 and g['sub']==5)
+def waits(g):
+    """the flag a box waits for; 0 = none (only one waits: Chang Ban's, for 3)"""
+    return 0 if g['b17']==100 else int(g['b17'])
 def bridge(m,r):
     """A drawbridge's points while it is up (80 degrees about x)."""
     return np.concatenate([x['pos'] for p in m for x in p['strips']])@TILT@d.rot(r['rot'])+r['pos']
@@ -117,6 +122,7 @@ def objects(st,mat,donor):
         o['b0']=[*np.minimum(V.min(0),r['bmin']),1]; o['b1']=[*np.maximum(V.max(0),r['bmax']),1]      # the whole mesh: the game cuts off what is behind the camera only if the box reaches there
         o['model']=r['model']; o['f98']=128; o['u8e']=r['cob']
         if r['type']==1 and r['sub'] in (0,1): o['k']=[1,r['sub'],r['b17'],0]      # a gate's leaf: the same two kinds here
+        if r['type']==2: o['k']=[2,r['sub'],waits(r),0]      # a box (0) or a pot (1) that breaks: the same kinds here
         if r['type']==1 and r['sub']==4: V=bridge(M[r['model']],r); o['k'][2]=r['b17']; o['b0'][1]=min(o['b0'][1],V.min(0)[1]); o['b1'][1]=max(o['b1'][1],V.max(0)[1])
         g.append(o)
     models=[chain([s for p in m for s in p['strips']],mat,0) for m in M]; flags=[0]*len(models); nd=len(g)
@@ -149,6 +155,9 @@ def cob(st):
     gone={int(g['cob']) for g in G if hidden(g)}-{int(g['cob']) for g in G if not hidden(g)}
     L=[q for q in L if q['ident'] not in gone and q['moving']!=6]      # (6: not solid at the start)
     import dw2armies as a
+    # A box or pot: {2, box or pot, flag it waits for, what is in it + 1, -}. The things have the same numbers in both games up to 22;
+    # DW2's 25 = nothing. The byte before the flag names the kind, as at DW3XL's own.
+    box={int(g['cob']):(2,int(g['sub']),waits(g),0 if g['b16']>=25 else int(g['b16'])+1,0) for g in G if g['type']==2}
     how={}      # {what, which leaf, flag, -, 3 = there from its flag on / 4 = until its flag}
     for m in a.movers(st):
         c=d.cob(st)[0][m['cob']]['ident']; t=m['type']
@@ -157,7 +166,7 @@ def cob(st):
         if t=='vanish': how[c]=(0,0,m['flag'],0,4)
     for q in L:
         polys=[p for p in q['polys'] if len(p)>=3]
-        b+=struct.pack('<3H6B6f',len(polys),q['ident'],solid(q['flags']),q['kind'],*how.get(q['ident'],(0,0,0,0,0)),*q['pos'],*q['rot'])
+        b+=struct.pack('<3H6B6f',len(polys),q['ident'],0x211 if q['ident'] in box else solid(q['flags']),q['kind'],*how.get(q['ident'],box.get(q['ident'],(0,0,0,0,0))),*q['pos'],*q['rot'])
         for p in polys: b+=struct.pack('<I',len(p))+p.astype('<f4').tobytes(); heap+=64+48*len(p)
         heap+=0x60+64
     return b'cb2\0'+struct.pack('<3I',0,heap*2,len(L))+b
@@ -194,7 +203,8 @@ def fob(st):
 
 def walls(lines,kind,types=None):
     """Rows: plane, two points, type | which end << 16 (1 first, 2 last, 3 both), flags (1 = a closed loop). In the player's list
-    (0x250630) type 0 stops everybody, 1 and 2 only some. The soldiers' list (0x250750) has DW2's own types, one for
+    (0x250630) DW2's types mean the same (0x24F598): 0 stops everybody, 2 only riders (it lies across the foot of every staircase),
+    1 only some. The soldiers' list (0x250750) has DW2's own types, one for
     each point: 1 and 2 stop every squad (one can shoot over 2), 4 those of side 0, 5 those of side 1.
     The game looks for a row only in the square of 1000 its middle is in: rows are cut where they cross into another."""
     pts=[];reg=[];rec=[]
@@ -230,7 +240,8 @@ def build(st,donor=0):
     r['terrain']=c.terrain(c.load(code,name,'stg'),m)
     n=len(d.fob(st)[0]); r['model'],r['gob'],bb=objects(st,m,donor); sea,r['water']=water(st,m); r['cells']=cells(d.obj(st,n),m,bb,sea)
     r['cob']=cob(st); r['fob']=fob(st)
-    r['wallA']=walls([x['pts'] for x in d.lb(st)[0]],0); u=d.ulb(st)[0]; r['wallB']=walls([x['pts'] for x in u],1,[[next(h[3] for i,h in reversed(x['cells']) if i<=j) for j in range(len(x['pts']))] for x in u])
+    of=lambda x:[h[3] for h in x['heads'] for _ in range(h[2])]      # the type of each point's stretch
+    a=d.lb(st)[0]; r['wallA']=walls([x['pts'] for x in a],0,[of(x) for x in a]); u=d.ulb(st)[0]; r['wallB']=walls([x['pts'] for x in u],1,[[next(h[3] for i,h in reversed(x['cells']) if i<=j) for j in range(len(x['pts']))] for x in u])
     r['tiles']=d.read(st,'bb')[:6400]; r['ways']=d.read(st,'sb')[:1089]
     # the donor's textures, then the material rows
     dt=get(w(0x24ac80+4*donor)); dmf=get(w(0x24ae60+4*donor)); n,=struct.unpack_from('<I',tex,0)
