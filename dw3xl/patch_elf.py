@@ -783,6 +783,12 @@ EMPIRES_CODE = {
     0x1F0C7C: (0x8F828F40, 0x0000000D),   # lw v0,-0x70C0(gp) (once a frame in UNIT INFO) -> break
     0x216624: (0x0000882D, 0x0000000D),   # move s1,zero (the map's figures of the officers are drawn) -> break
     0x1C38CC: (0x0080882D, 0x0000000D),   # move s1,a0 (the portrait of body a0 is drawn) -> break
+    0x1BEFF0: (0xA0850247, 0x0000000D),   # sb a1,0x247(a0) (which weapon a person has) -> break
+    0x1BD600: (0x24820059, 0x0000000D),   # addiu v0,a0,0x59 (an enemy officer's weapon at the highest difficulty, a0 = his name) -> break
+    0x1BEA1C: (0x92650247, 0x0000000D),   # lbu a1,0x247(s3) (whose weapon's strength he gets) -> break
+    0x1BEA28: (0x3C010033, 0x0000000D),   # lui at,0x33 (he has it, s3 = he) -> break
+    0x1957B0: (0x0C065754, 0x0C000000 | (0x0606BE00 >> 2)),   # jal 0x195D50 -> the cave below, which goes on there
+    0x195814: (0xDF8288C0, 0x0000000D),   # ld v0,-0x7740(gp) (the picture of special weapon s1) -> break
     0x1D0F00: (0x92020242, 0x0000000D),   # lbu v0,0x242(s0) (the body of the enemy the panel shows, s0 = he) -> break
     0x15A90C: (0x90420000, 0x0000000D),   # lbu v0,(v0) (which force a side is, for its name) -> break
     0x220C80: (0x84244AF4, 0x0000000D),   # lh a0,0x4AF4(at) (the mode, for how a battle is won) -> break
@@ -886,6 +892,34 @@ BLUE_CODE = {
     0x212A74: (0xDFBF0050, 0x0000000D),   # ld ra,0x50(sp) (what was won is in their records) -> break
 }
 EMPIRES_CAVES = {
+    0x0606BE00: [0x27BDFFE0,   # addiu sp,sp,-0x20: a third picture of weapons, DW2's (dw3_dw2.cpp), as 0x1956F0 loads the two others
+                 0xFFBF0000,   # sd ra,0(sp)
+                 0x0000000D,   # break: v0 = its file, or 0
+                 0x10400015,   # beqz v0,done
+                 0xFFA20008,   # sd v0,8(sp)
+                 0x0C041738,   # jal 0x105CE0 (its sectors)
+                 0x0040202D,   # move a0,v0
+                 0x00022AC0,   # sll a1,v0,11
+                 0x0C070080,   # jal 0x1C0200 (memory)
+                 0x24040040,   # addiu a0,zero,0x40
+                 0xDFA40008,   # ld a0,8(sp)
+                 0x0C0416E4,   # jal 0x105B90 (read)
+                 0x0040282D,   # move a1,v0
+                 0xFFA20010,   # sd v0,0x10(sp)
+                 0x0040202D,   # move a0,v0
+                 0x0000282D,   # move a1,zero
+                 0x0000302D,   # move a2,zero
+                 0x2407001B,   # addiu a3,zero,0x1B (the place: 0x282B08)
+                 0x240800B4,   # addiu t0,zero,0xB4 (its colours: 0x3E70)
+                 0x0C0603D4,   # jal 0x180F50 (into the graphics memory)
+                 0x24090001,   # addiu t1,zero,1
+                 0x00000000,
+                 0x0000000D,   # break: v0 = its TEX0; a0 = the memory again
+                 0x0C070038,   # jal 0x1C00E0 (give it back)
+                 0x00000000,
+                 0xDFBF0000,   # done: ld ra,0(sp)
+                 0x08065754,   # j 0x195D50
+                 0x27BD0020],  # addiu sp,sp,0x20
     0x0606BC80: [0x24030000,   # addiu v1,zero,0
                  0x0000000D,   # break: v1 = 1 when the stage is already known
                  0x14600003,   # bnez v1,done

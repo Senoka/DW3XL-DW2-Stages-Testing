@@ -25,6 +25,14 @@
 // its files. So for that army each DW2 body gets a row of kBodies nobody else in the battle uses, whose files are ours,
 // and its people's rows name it; somebody who is on both sides gets a row of his own. (dress)
 //
+// HOW THEY FIGHT. DW2's people have its weapons and moves (dw3xl/dw2/arms.py). A person's row names a fighting style and a
+// row of weapons; that names a model. DW2's weapons take rows of weapons and models (of the 41 special ones) nobody in the
+// battle has, and four of its troops' styles, whose motions are others than DW3's, take the styles of absent officers, so the
+// other army keeps DW3's. An officer's own moves are three files of his body's row: those get DW2's. DW2 knows four blows
+// and four charges; the word at +0x22C of a person says after which he may stop or charge, the one at +0x270 whether the
+// fourth blow is the last (99) or goes on (9A). The weapons' picture (256 x 256) lies in the
+// graphics memory at 0x2F00, which no battle uses; a cave at 0x0606BE00 loads it. (arm, weapon, style)
+//
 // PORTRAITS go by the number of the body (kFaces, 57 of them). Whoever wears a DW2 body has one drawn from it, in his army's
 // colours (dw3xl/dw2/faces.py): it is put in the place of his row's when the game is about to draw that. Rows 57 and 58
 // have no portrait; they get the place of an officer who is not there. (portrait)
@@ -69,7 +77,7 @@ constexpr std::uint32_t kRowStage = 0x060F0D00u, kRowSides = 0x060F0C00u, kRowSi
 constexpr std::uint32_t kListKind = 0x002D0388u, kXtremeList = 0x11u, kNoStage = 23u, kMostRows = 64u;
 // The words for a row's sides ("Allied Forces"): the list looks up a byte at kSideNames + 4 * stage + side. Ours are at
 // kOurNames, and the row's sides are how far those are from there.
-constexpr std::uint32_t kSideNames = 0x0028B850u, kOurNames = 0x060F0E00u, kForceCue = 0x0015A90Cu, kFaceCue = 0x001C38CCu, kPanelCue = 0x001D0F00u;
+constexpr std::uint32_t kSideNames = 0x0028B850u, kOurNames = 0x060F0E00u, kForceCue = 0x0015A90Cu, kFaceCue = 0x001C38CCu, kPanelCue = 0x001D0F00u, kWeaponCue = 0x001BEFF0u, kOfficerWeaponCue = 0x001BD600u, kStrengthCue = 0x001BEA1Cu, kStrongCue = 0x001BEA28u, kPictureCue = 0x0606BE08u, kPictureMade = 0x0606BE58u, kSheetCue = 0x00195814u;
 constexpr std::uint32_t kFiles = 0x00290CF0u, kBigFile = 0x0024B148u, kNone = 0xC2Du;
 constexpr std::uint32_t kUnits = 0x002FB4E0u, kArmyBytes = 255u * 32u, kWays = 0x00301DC0u, kOpening = kGp - 0x78B8u;
 
@@ -100,6 +108,19 @@ constexpr std::uint32_t kFaces = 0x0046FAD0u, kFacePalettes = 0x0046F900u, kFace
 constexpr int kPortraits = kOurBodies * 2 + 12;   // the number of that part after the stages'
 struct Face { int body = -1; std::uint32_t colour = 0, slot = 0; };
 std::array<Face, kBodyRows> g_face{};             // of each row of kBodies that has a DW2 body
+constexpr int kWeapons = kPortraits + 1, kWeaponPicture = kWeapons + 24, kWeaponRows = kWeapons + 25, kMoves = kWeapons + 26, kStyleMoves = kMoves + 28 * 3;   // more parts after the stages' (pack.py)
+constexpr std::uint32_t kStyles = 0x0028AEC0u, kStyle = 18u, kWeaponRow = 0x00283270u, kWeaponFiles = 0x00283070u, kSheets = 0x00282A30u, kSheet = 0x1Bu;
+constexpr std::uint32_t kPictureFile = 2165u;     // (second clothes for two players: with one nobody asks for it, as dw3_blue.cpp's)
+constexpr std::array<int, 4> kOwnStyles = {17, 18, 21, 23};
+struct Arms {
+    std::array<int, 24> row{}, model{}, style{};   // of each of DW2's motion sets: the row of weapons, the model's number, the style; -1 = none yet
+    std::vector<std::uint32_t> rows, models, styles;   // that are free
+    std::vector<int> load;                         // models no officer's body asks for
+    std::uint64_t records = 0;                     // which of the 41 special models are ours, by number - 0x60
+    std::uint64_t sheet = 0;                       // the picture's TEX0
+};
+Arms g_arms;
+std::uint32_t g_alone = 0;                        // (tests: PS2_DW2_ALONE's record)
 struct Held { std::uint32_t at = 0; std::vector<std::uint8_t> was, ours; };
 std::vector<Held> g_held;                         // portraits: what was there, what we wrote
 std::array<int, kOurBodies> g_row_of{};   // the row each DW2 body has in this battle, or -1
@@ -109,6 +130,9 @@ constexpr int kTurning = 180;         // frames a drawbridge takes, and 80 degre
 std::array<int, 32> g_opened{};       // of each gate: the frames since it began to open, 0 = shut
 std::vector<std::pair<std::uint32_t, std::uint32_t>> g_was, g_dressed;   // words of the game's tables, as they were; bytes, for the armies' looks
 
+}  // namespace
+const std::uint8_t *extra(int number, std::uint32_t &offset, std::uint32_t &bytes);
+namespace {
 std::uint32_t word(std::size_t at) {
     std::uint32_t v = 0;
     if (at + 4 <= g_pack.size()) std::memcpy(&v, &g_pack[at], 4);
@@ -181,8 +205,21 @@ std::uint32_t portrait(std::uint32_t row) {
     hold(grey + 0x80, g.data(), kPaletteBytes);
     return f.slot;
 }
+std::vector<std::uint8_t> tables() {   // (tests: every table we lend from)
+    std::vector<std::uint8_t> all;
+    for (const auto &[at, bytes] : {std::pair{kPeople, kPerson * kPersons}, std::pair{kBodies, kBody * kBodyRows}, std::pair{kFiles, 16u * 3117u}, std::pair{kWeaponRow, 0x2500u}, std::pair{kStyles, kStyle * 40u}, std::pair{kSheets, 0x100u}})
+        for (std::uint32_t i = 0; i < bytes; ++i) all.push_back(static_cast<std::uint8_t>(ld8(at + i)));
+    return all;
+}
+std::vector<std::uint8_t> g_tables;   // as they were before the first battle
 void leave() {
     undress();
+    if (!g_tables.empty()) {
+        const auto now = tables();
+        std::size_t lost = 0;
+        for (std::size_t i = 0; i < now.size(); ++i) lost += now[i] != g_tables[i];
+        std::fprintf(stderr, "[check] left the battle: %zu bytes not back\n", lost);
+    }
     for (std::size_t i = g_was.size(); i-- > 0;) st32(g_was[i].first, g_was[i].second);
     g_was.clear();
     g_on = false;
@@ -216,6 +253,85 @@ template <typename T> void put_bytes(std::uint32_t at, T value) {
     std::uint8_t b[sizeof(T)];
     std::memcpy(b, &value, sizeof b);
     for (std::uint32_t i = 0; i < sizeof b; ++i) put8(at + i, b[i]);
+}
+void redirect(std::uint32_t file, int number) {   // a file's row of the table -> a part of ours
+    std::uint32_t offset = 0, bytes = 0;
+    if (!extra(number, offset, bytes)) return;
+    const std::uint32_t row = kFiles + 16 * file;
+    put_bytes<std::uint32_t>(row, disc::kExtraBase + offset / disc::kSector - ld32(kBigFile));
+    put_bytes<std::uint32_t>(row + 4, (bytes + disc::kSector - 1) / disc::kSector);
+    put_bytes<std::uint32_t>(row + 8, bytes);
+}
+bool armed() {
+    static const bool on = [] { const char *e = std::getenv("PS2_DW2_ARMS"); return !e || e[0] != '0'; }();
+    std::uint32_t offset = 0, bytes = 0;
+    return on && extra(kStyleMoves + 11, offset, bytes);
+}
+// What nobody in this battle has: rows of weapons, special models, styles.
+void arm() {
+    g_arms = {};
+    g_arms.row.fill(-1), g_arms.model.fill(-1), g_arms.style.fill(-1);
+    const std::uint32_t player = std::min<std::uint32_t>(ld32(kPlayerBody), 40u), first = ld16(kBodies + kBody * player + 0x10Cu);   // (his first two weapons; the third and the special one go by his number)
+    std::array<bool, 64> used{};
+    for (std::uint32_t i = 0; i < 9; ++i) used[ld8(0x0024F9D0u + i) & 63] = true;   // always loaded
+    used[ld8(kPeople + kPerson * player + 4) & 63] = true;
+    for (std::uint32_t i = 0; i < 2 * 255; ++i)
+        if (const std::uint32_t r = kUnits + 32 * i; ld8(r + 0x10))
+            for (const std::uint32_t at : {10u, 12u})
+                if (const std::uint32_t p = ld16(r + at); p < kPersons) used[ld8(kPeople + kPerson * p + 4) & 63] = true;
+    for (std::uint32_t i = 10; i < 48; ++i) if (i != first && i != first + 1) g_arms.rows.push_back(i);
+    for (std::uint32_t i = 0; i < 32; ++i) if (i != player) g_arms.models.push_back(0x60 + i);
+    for (std::uint32_t i = 26; i < 38; ++i) if (!used[i]) g_arms.styles.push_back(i);
+    put_bytes<std::uint64_t>(kSheets + 8 * kSheet, 0x2F00u | 0x13ull << 16 | 256ull << 32 | 256ull << 48);
+    redirect(kPictureFile, kWeaponPicture);
+}
+int weapon(std::uint32_t set) {   // -> the row of weapons of one of DW2's motion sets
+    if (set >= 24) return -1;
+    if (g_arms.row[set] >= 0) return g_arms.row[set];
+    std::uint32_t offset = 0, bytes = 0;
+    const std::uint8_t *p = extra(kWeaponRows, offset, bytes);
+    if (!p || g_arms.rows.empty() || g_arms.models.empty()) return -1;
+    const std::uint32_t row = g_arms.rows.front(), model = g_arms.models.front();
+    g_arms.rows.erase(g_arms.rows.begin()), g_arms.models.erase(g_arms.models.begin());
+    for (std::uint32_t i = 0; i < 0x40; ++i) put8(kWeaponRow + 0x40 * row + i, p[0x40 * set + i]);
+    put_bytes<std::uint16_t>(kWeaponRow + 0x40 * row + 0x38, static_cast<std::uint16_t>(model));
+    redirect(ld32(kWeaponFiles + 4 * (model - 9)), kWeapons + static_cast<int>(set));
+    g_arms.records |= 1ull << (model - 0x60);
+    g_arms.load.push_back(static_cast<int>(model));
+    g_arms.model[set] = static_cast<int>(model);
+    return g_arms.row[set] = static_cast<int>(row);
+}
+std::uint32_t style(std::uint32_t set) {   // the troops' (14-23)
+    const auto own = std::find(kOwnStyles.begin(), kOwnStyles.end(), static_cast<int>(set));
+    if (own == kOwnStyles.end()) return set;
+    if (g_arms.style[set] >= 0) return static_cast<std::uint32_t>(g_arms.style[set]);
+    if (g_arms.styles.empty()) {
+        std::fprintf(stderr, "[dw2] no room for DW2's moves %u\n", set);
+        return set;
+    }
+    const std::uint32_t to = g_arms.styles.front(), row = kStyles + kStyle * to, from = kStyles + kStyle * set;
+    g_arms.styles.erase(g_arms.styles.begin());
+    for (std::uint32_t i = 0; i < kStyle; ++i)
+        if (i < 6 || i >= 12) put8(row + i, ld8(from + i));   // (6 to 11 are its own three files, which become ours)
+    for (std::uint32_t i = 0; i < 3; ++i) redirect(ld16(row + 6 + 2 * i), kStyleMoves + 3 * static_cast<int>(own - kOwnStyles.begin()) + static_cast<int>(i));
+    g_arms.style[set] = static_cast<int>(to);
+    return to;
+}
+bool ours(std::uint32_t row) { return g_on && std::find(g_arms.row.begin(), g_arms.row.end(), static_cast<int>(row)) != g_arms.row.end(); }
+// Bits 0-5 of the word at +0x22C: after which blow he may stop; 6-11: which charges he has. DW2 has four of each.
+void four_blows(std::uint32_t who) { st16(who + 0x22C, static_cast<std::uint16_t>(ld16(who + 0x22C) & 0xF3CFu)); }
+void load_weapons() {   // the game loads the model each body in the battle asks for, and those of the common troops anyhow: so the common troops' bodies ask for ours
+    std::array<bool, kBodyRows> here{};
+    for (std::uint32_t i = 0; i < 8; ++i) here[std::min<std::uint32_t>(ld8(0x002D0238u + i), kBodyRows - 1)] = true;
+    for (std::uint32_t i = 0; i < 2 * 255; ++i)
+        if (const std::uint32_t r = kUnits + 32 * i; ld8(r + 0x10))
+            for (const std::uint32_t at : {10u, 12u})
+                if (const std::uint32_t p = ld16(r + at); p < kPersons) here[std::min<std::uint32_t>(ld8(kPeople + kPerson * p + 2), kBodyRows - 1)] = true;
+    std::size_t n = 0;
+    for (std::uint32_t row = 41; row < static_cast<std::uint32_t>(kBodyRows) && n < g_arms.load.size(); ++row)
+        if (here[row] && row != static_cast<std::uint32_t>(kEnd)) put_bytes<std::uint16_t>(kBodies + kBody * row + 0x10Au, static_cast<std::uint16_t>(g_arms.load[n++]));
+    if (std::getenv("PS2_DW2_LOG")) std::fprintf(stderr, "[dw2] %zu of DW2's weapons asked for by troops, %d bodies of troops here\n", g_arms.load.size(), static_cast<int>(std::count(here.begin() + 41, here.end(), true)));
+    if (n < g_arms.load.size()) std::fprintf(stderr, "[dw2] no room for %zu of DW2's weapons\n", g_arms.load.size() - n);
 }
 void dress(int side, bool both) {   // side: the game's number, 0 = the player's. both: the other side wears them too
     const std::size_t extra = 8 + static_cast<std::size_t>(kStages) * kParts * 8;
@@ -272,6 +388,14 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
             put_bytes<std::uint32_t>(file + 4, (bytes + disc::kSector - 1) / disc::kSector);
             put_bytes<std::uint32_t>(file + 8, bytes);
         }
+        if (armed() && body < 28 && row == twin) {   // his own moves: list, attacks, motions
+            const std::uint32_t files = to + kBodiesFiles;
+            if (body == 23 || body == 27) {   // Sima Yi and Zhang Jiao fight with a sword in DW2: the rest is Yuan Shao's, whose list is their base
+                put_bytes<std::uint16_t>(files + 18, static_cast<std::uint16_t>(ld16(kBodies + kBody * 18 + kBodiesFiles + 18)));
+                put8(person(body) + 4, 18);
+            }
+            for (std::uint32_t i = 0; i < 3; ++i) redirect(ld16(files + 12 + 2 * i), kMoves + 3 * static_cast<int>(body) + static_cast<int>(i));
+        }
         if (std::getenv("PS2_DW2_LOG")) std::fprintf(stderr, "[dw2] side %d wears DW2 body %u as %d\n", side, body, row);
         return row_of[body] = row;
     };
@@ -302,7 +426,17 @@ void dress(int side, bool both) {   // side: the game's number, 0 = the player's
                 done[p] = true;
                 put8(person(p) + 2, static_cast<std::uint32_t>(row));
                 put8(person(p) + 3, look[1]);
-                if (look[0] >= 28 && look[2] >= 14 && look[2] < 24) put8(person(p) + 4, look[2]);
+                if (look[0] >= 28 && look[2] >= 14 && look[2] < 24) put8(person(p) + 4, armed() ? style(look[2]) : look[2]);
+                if (armed()) {
+                    if ((look[0] == 23 || look[0] == 27) && row == static_cast<int>(look[0])) put8(person(p) + 4, 18);
+                    if (const int w = weapon(look[2]); w >= 0) {
+                        put8(person(p) + 13, static_cast<std::uint32_t>(w));
+                        if (row < 41) {   // his own body asks for it
+                            put_bytes<std::uint16_t>(kBodies + kBody * static_cast<std::uint32_t>(row) + 0x10Au, static_cast<std::uint16_t>(g_arms.model[look[2]]));
+                            std::erase(g_arms.load, g_arms.model[look[2]]);
+                        }
+                    }
+                }
                 person_of[unit] = static_cast<int>(p);
                 if (Face &f = g_face[static_cast<std::size_t>(row)]; f.body < 0) {
                     f = {look[0], look[1], static_cast<std::uint32_t>(row)};
@@ -333,9 +467,40 @@ void set_armies() {
     }
     static const char *const wish = std::getenv("PS2_DW2_UNITS");
     const std::string_view units = wish ? wish : "enemy";
-    g_row_of.fill(-1);
-    if (units == "enemy" || units == "both") dress(1, units == "both");
-    if (units == "mine" || units == "both") dress(0, units == "both");
+    const auto clothe = [&] {
+        g_row_of.fill(-1);
+        g_arms = {};
+        if (armed() && units != "none") arm();
+        if (units == "enemy" || units == "both") dress(1, units == "both");
+        if (units == "mine" || units == "both") dress(0, units == "both");
+        if (armed() && units != "none") load_weapons();
+    };
+    if (std::getenv("PS2_DW2_CHECK")) {   // (tests: does everything go back?)
+        std::vector<std::uint8_t> units_were(2 * kArmyBytes);
+        for (std::uint32_t i = 0; i < units_were.size(); ++i) units_were[i] = static_cast<std::uint8_t>(ld8(kUnits + i));
+        const auto before = tables();
+        if (g_tables.empty()) g_tables = before;
+        clothe();
+        const auto during = tables();
+        undress();
+        const auto after = tables();
+        std::size_t lent = 0, lost = 0;
+        for (std::size_t i = 0; i < before.size(); ++i) lent += before[i] != during[i], lost += before[i] != after[i];
+        std::fprintf(stderr, "[check] %zu bytes lent, %zu not back\n", lent, lost);
+        for (std::uint32_t i = 0; i < units_were.size(); ++i) st8(kUnits + i, units_were[i]);
+    }
+    clothe();
+    if (static const char *alone = std::getenv("PS2_DW2_ALONE"); alone) {   // (tests: x,z: of the enemies only who begins there, and he alone; of ours only the player)
+        int x = 0, z = 0;
+        std::sscanf(alone, "%d,%d", &x, &z);
+        for (std::uint32_t i = 0; i < 2 * 255; ++i) {
+            const std::uint32_t r = kUnits + 32 * i;
+            const bool he = i >= 255 && std::abs(static_cast<int>(ld16(r)) * 100 - x) < 100 && std::abs(static_cast<int>(ld16(r + 2)) * 100 - z) < 100;
+            if (i == 254 || (!he && i % 255 == 0)) continue;   // (without the commanders the battle is over)
+            if (!he) st8(r + 0x10, 0), st16(r + 8, 0);
+            else st8(r + 0x10, 1), st8(r + 0x13, 1), st8(r + 0x14, 7), st8(r + 0x15, 0), st8(r + 0x11, static_cast<std::uint8_t>(i % 255)), st16(r + 0x1E, 0x226), g_alone = i, std::fprintf(stderr, "[dw2] alone: record %u person %u\n", i, ld16(r + 10));
+        }
+    }
     // The player's side is side 0: on DW2's other side the squares' owners change places.
     if (g_side)
         for (std::uint32_t i = 0; i < 33 * 33; ++i) {
@@ -530,6 +695,20 @@ bool on_break(Cpu &c, std::uint32_t pc) {
             }
             if (phase == 190 && player > 0x00100000u) std::fprintf(stderr, "[tour] f%d stands at %.0f %.0f %.0f\n", g_frame, std::bit_cast<float>(ld32(player + 0x50)), std::bit_cast<float>(ld32(player + 0x54)), std::bit_cast<float>(ld32(player + 0x58)));
         }
+        if (g_alone && g_frame > 830 && g_frame % 200 < 4) {   // (tests: the player stays beside him)
+            const auto ldf = [](std::uint32_t where) { return std::bit_cast<float>(ld32(where)); };
+            const auto stf = [](std::uint32_t where, float v) { st32(where, std::bit_cast<std::uint32_t>(v)); };
+            const std::uint32_t player = ld32(0x004B03A0u + 0x24u), squad = kSquads + (ld32(0x00334974u) * 255 + ld32(0x0033496Cu)) * 0x48, his = kSquads + g_alone * 0x48;
+            const float x = ldf(his + 4), z = ldf(his + 8);
+            if (g_frame % 200 == 0) {
+                std::fprintf(stderr, "[alone] f%d at %.0f %.0f, the player at %.0f %.0f;", g_frame, x, z, ldf(player + 0x50), ldf(player + 0x58));
+                for (std::uint32_t i = 0; i < 0x48; i += 4) std::fprintf(stderr, " %08X", ld32(his + i));
+                std::fprintf(stderr, " | record");
+                for (std::uint32_t i = 0; i < 32; i += 4) std::fprintf(stderr, " %08X", ld32(kUnits + 32 * g_alone + i));
+                std::fprintf(stderr, "\n");
+            }
+            if (player > 0x00100000u && std::hypot(ldf(player + 0x50) - x, ldf(player + 0x58) - z) > 700.0f) stf(player + 0x50, x), stf(player + 0x54, ldf(player + 0x54) - 300.0f), stf(player + 0x58, z + 220.0f), stf(squad + 4, x), stf(squad + 8, z + 220.0f);
+        }
         if (static const char *at = std::getenv("PS2_DW2_AT"); at) {
             float x = 0, y = 0, z = 0, tx = 0, tz = 0;
             int frame = 120;
@@ -550,6 +729,27 @@ bool on_break(Cpu &c, std::uint32_t pc) {
             std::fprintf(stderr, "[dw2] in memory: terrain %08X cells %08X models %08X materials %08X, ground %08X, objects %08X, solids %08X\n", ld32(kGp - 0x7B98), ld32(kGp - 0x7BA8), ld32(kGp - 0x7BC0),
                          ld32(kGp - 0x7BBC), ld32(kGp - 0x7AD8), ld32(0x002D0704), ld32(0x002D05EC));
         }
+        if (std::getenv("PS2_DW2_LOG")) {   // (tests: the attacks of everybody in a DW2 body: how often each was begun)
+            static std::array<std::uint16_t, 1019> before{};
+            static std::array<std::array<int, 256>, kOurBodies> begun{};
+            if (g_frame < 3) begun = {};
+            const std::uint32_t pool = ld32(0x002D0640u);
+            for (std::uint32_t i = 1; pool > 0x00100000u && i < 1019; ++i) {
+                const std::uint32_t who = pool + 0x290 * i, row = ld8(who + 0x242), now = ld16(who + 0x3C);
+                if (row < g_face.size() && g_face[row].body >= 0 && now != before[i] && now >= 0x96 && now < 256) {
+                    ++begun[static_cast<std::size_t>(g_face[row].body)][now];
+                    if (now == 0x9A || now == 0x9B || (now >= 0xA2 && now <= 0xA4)) std::fprintf(stderr, "[moves] f%d %02X of body %d row %u weapon %u style %u may %04X side %u kind %u after %02X\n", g_frame, now, g_face[row].body, row, ld8(who + 0x247), ld8(who + 0x244), ld16(who + 0x22C), ld8(who + 0x234), ld8(who + 0x232), before[i]);
+                }
+                before[i] = static_cast<std::uint16_t>(now);
+            }
+            if (g_frame % 600 == 599)
+                for (std::size_t b = 0; b < begun.size(); ++b)
+                    if (std::any_of(begun[b].begin(), begun[b].end(), [](int n) { return n > 0; })) {
+                        std::fprintf(stderr, "[moves] f%d body %zu:", g_frame, b);
+                        for (std::size_t m = 0; m < 256; ++m) if (begun[b][m]) std::fprintf(stderr, " %02zX x%d", m, begun[b][m]);
+                        std::fprintf(stderr, "\n");
+                    }
+        }
         if (std::getenv("PS2_DW2_LOG") && g_frame % 300 == 299) {   // (tests: who of the soldiers and officers near does not wear what his army should)
             std::array<std::array<int, 2>, 2> worn{};   // side; DW2's, DW3XL's
             const std::uint32_t pool = ld32(0x002D0640u);
@@ -558,6 +758,7 @@ bool on_break(Cpu &c, std::uint32_t pc) {
                 if (side > 1 || row >= g_face.size() || static_cast<std::int16_t>(ld16(who + 0x21C)) <= 0) continue;
                 const bool ours = g_face[row].body >= 0;
                 ++worn[side][!ours];
+                if (side == 1 && row < 41 && row > 1) std::fprintf(stderr, "[officers] f%d body %d row %u name %u weapon %u health %d at %.0f %.0f\n", g_frame, g_face[row].body, row, ld8(who + 0x241), ld8(who + 0x247), static_cast<std::int16_t>(ld16(who + 0x21C)), std::bit_cast<float>(ld32(who + 0x50)), std::bit_cast<float>(ld32(who + 0x58)));
                 if (ours != (side == 1)) std::fprintf(stderr, "[looks] f%d side %u body %u colour %u name %u, squad %u man %u\n", g_frame, side, row, ld8(who + 0x243), ld8(who + 0x241), ld8(who + 0x239), ld8(who + 0x23A));
             }
             std::fprintf(stderr, "[looks] f%d side 0: %d DW2, %d DW3XL; side 1: %d DW2, %d DW3XL\n", g_frame, worn[0][0], worn[0][1], worn[1][0], worn[1][1]);
@@ -580,6 +781,41 @@ bool on_break(Cpu &c, std::uint32_t pc) {
     case kFaceCue:
         c.r[17].d[0] = portrait(c.r[4].w[0]);
         return true;
+    case kWeaponCue: {   // sb a1,0x247(a0): his weapon. DW2's people do four blows and four charges, like the game's own with a first weapon
+        const std::uint32_t who = c.r[4].w[0], row = c.r[5].w[0] & 0xFFu;
+        st8(who + 0x247, static_cast<std::uint8_t>(row));
+        if (ours(row)) four_blows(who);
+        return true;
+    }
+    case kOfficerWeaponCue: {   // at the highest difficulty the enemy's officers have their best weapon: DW2's have DW2's
+        const std::uint32_t record = ld32(c.r[20].w[0]), p = ld16(record + 10), row = p < kPersons ? ld8(kPeople + kPerson * p + 13) : 0xFFu;
+        c.r[2].d[0] = c.r[4].w[0] + 0x59u;
+        if (ours(row)) c.r[2].d[0] = row, four_blows(c.r[19].w[0]);
+        return true;
+    }
+    case kStrengthCue: {   // and the strength of the one they had
+        const std::uint32_t who = c.r[19].w[0], row = ld8(who + 0x247), name = ld8(who + 0x241);
+        c.r[5].d[0] = ours(row) && ld32(0x00334AFCu) == 3 && ld8(who + 0x234) == 1 && name < 41 ? name + 0x59u : row;
+        return true;
+    }
+    case kStrongCue: {   // but not its fifth and sixth blow
+        const std::uint32_t who = c.r[19].w[0];
+        c.r[1].d[0] = 0x00330000u;
+        if (ours(ld8(who + 0x247))) st32(who + 0x270, ld32(who + 0x270) & ~0x30000u);
+        return true;
+    }
+    case kPictureCue:   // the weapons' pictures are being loaded: the number of a third file, or 0
+        c.r[2].d[0] = g_on && g_arms.records ? kPictureFile : 0;
+        return true;
+    case kPictureMade:
+        g_arms.sheet = c.r[2].d[0];
+        c.r[4].d[0] = ld64(c.r[29].w[0] + 0x10);
+        return true;
+    case kSheetCue: {   // ld v0,-0x7740(gp): the picture of special weapon s1 (from 0x57 on)
+        const std::uint32_t record = c.r[17].w[0] - 0x57u;
+        c.r[2].d[0] = g_on && g_arms.sheet && record < 41 && (g_arms.records >> record & 1) ? g_arms.sheet : ld64(kGp - 0x7740u);
+        return true;
+    }
     case kPanelCue: {
         const std::uint32_t who = c.r[16].w[0], row = ld8(who + 0x242);
         if (g_on && row < g_face.size()) g_face[row].colour = ld8(who + 0x243);
