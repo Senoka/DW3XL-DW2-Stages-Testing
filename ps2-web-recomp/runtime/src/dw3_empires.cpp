@@ -627,8 +627,7 @@ void g_picture_done();
 std::string levels_of(const Campaign &c) { return std::string("Battle: ") + kLevel[static_cast<std::size_t>(c.battle_difficulty)].name + "   Campaign: " + kLevel[static_cast<std::size_t>(c.difficulty)].name; }
 constexpr int kLevelColumns = 3;  // the battles' difficulty, the campaign's, the squad size
 int usual_squad() {
-    const int size = static_cast<int>(settings::get().squad_size);
-    return size == 3 ? 2 : std::clamp(size, 1, kMostSquads);  // (3 is 20 men, and twice the squads)
+    return std::clamp(static_cast<int>(settings::get().squad_size), 1, kMostSquads);
 }
 bool any_campaign() { return std::any_of(g_slots.begin(), g_slots.end(), [](const Campaign &c) { return c.running; }); }
 

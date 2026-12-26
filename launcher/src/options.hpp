@@ -73,7 +73,7 @@ inline std::vector<Row> rows(const setup::Values &defaults) {
     all.push_back(effects);
     list("view_distance", "View distance", "How far you can see.", {{"1", "Original"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}, {"4", "4x"}, {"5", "5x"}});
     list("squad_size", "Squad size", "Soldiers in each squad. Bigger squads need a faster PC.",
-         {{"1", "Original"}, {"2", "Up to 20"}, {"3", "20, and twice the squads"}, {"4", "Up to 40"}, {"5", "50"}});
+         {{"1", "Original"}, {"2", "20"}, {"3", "30"}, {"4", "40"}, {"5", "50"}});
     list("battle_size", "People in battle", "Everyone on the field at once, both armies together.",
          {{"128", "128, original"}, {"240", "240"}, {"360", "360"}, {"480", "480"}, {"600", "600"}, {"800", "800"}, {"1000", "1000"}});
     list("unit_limit", "People on screen", "Automatic shows as many as your PC can draw at 60 frames a second.",

@@ -8,14 +8,14 @@
 
 ## Install and play
 
-1. Download [DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe](../../releases/download/test-4/DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe) and open it. If Windows shows "Windows protected your PC", choose
+1. Download [DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe](../../releases/download/test-5/DW3XL-DW2-Stages-TEST-Windows-x64-setup.exe) and open it. If Windows shows "Windows protected your PC", choose
    *More info > Run anyway*.
 2. Press **Install**. It gets a folder, a shortcut, saves and settings of its own and leaves a normal copy alone.
 3. The window looks for your disc images. It needs **Dynasty Warriors 3: Xtreme Legends** and **Dynasty Warriors 2**; Dynasty Warriors 3 is extra.
 4. It makes the battlefields and builds the game from them, once. That takes from about a minute to a few minutes.
 5. Press **Play**. The new battlefields are the last eight rows of *Free Mode > Xtreme*.
 
-Rather no installing? The [zip](../../releases/download/test-4/DW3XL-DW2-Stages-TEST-Windows-x64.zip) is the same: unpack it into a new, empty folder, never over the normal game.
+Rather no installing? The [zip](../../releases/download/test-5/DW3XL-DW2-Stages-TEST-Windows-x64.zip) is the same: unpack it into a new, empty folder, never over the normal game.
 Windows 10 or 11, 64-bit. Nothing else to download.
 
 ## What is different from the main game
@@ -27,14 +27,22 @@ Windows 10 or 11, 64-bit. Nothing else to download.
 - **Blue**, a new playable officer in Free Mode: the blue general of Dynasty Warriors 2's opening film, with a Dynasty Warriors 2 move set.
 - Skin and metal effects on all of them, and rain puddles that can be seen from far away.
 
-## New in Test 4: two players
+## New in Test 5: squad size
+
+- **No more double officers.** One choice of *Squad size* ("20 x 2") put every squad on the field twice, its officer too. It is gone.
+- *Squad size* is now simply **Original, 20, 30, 40 or 50** soldiers. Who had "20 x 2" has 30 now.
+
+Have you got an older test version? Install over it: saves and settings stay.
+
+<details>
+<summary>Test 4: two players</summary>
 
 - **Keyboard and one controller together:** set *First controller* to *Player 2*, under Options in the window or with F10 in the game. The keyboard is player 1's then.
 - **Two on one keyboard:** player 2 has keys of their own. P joins; *Controls* in the window lists them all.
 - Player 2's life bar and map no longer vanish.
 - Player 2's officer has the right weapon on these battlefields. In Test 3, Dian Wei had a sword and Diao Chan a spear, for example.
 
-Have you got an older test version? Install over it: saves and settings stay.
+</details>
 
 <details>
 <summary>Test 3</summary>

@@ -71,7 +71,7 @@ struct Values {
     std::uint32_t unit_limit = 22;  // 22 = native; the patched executable has kMaxUnits render slots
     float view_distance = 1.0f;     // 1.0 = native
     float soldier_range = 1.0f;     // 1.0 = native; 0 = match view_distance
-    std::uint32_t squad_size = 1;   // from the next battle: 1 original, 2 = 20 per squad, 3 = that and twice the troop squads, 4 = 40 per squad, 5 = 50 per squad
+    std::uint32_t squad_size = 1;   // from the next battle: 1 original, 2 to 5 = 20, 30, 40, 50 per squad
     std::uint32_t battle_size = 240; // people on the field at once, both armies (native 128); up to the pool size
     std::uint32_t soldier_spacing = 0;   // 1 = soldiers shuffle apart when they stand inside each other
     std::uint32_t soldier_fighters = 10; // how many soldiers may go for one enemy soldier at once: 5 = original game (and its rule that

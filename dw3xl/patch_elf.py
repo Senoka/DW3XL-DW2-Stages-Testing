@@ -116,20 +116,6 @@ TERRAIN_LISTS = {
     0x001B81C4: (0x3C03003F, 0x3C030000 | (PACKET_BUFFERS[1] >> 16)),  # lui v1,0x3F
     0x001B81CC: (0x2463CB00, 0x24630000),                           # addiu v1,v1,-0x3500
 }
-# Doubled troop squads ("Double troop squads on the map", code at 0x060F0200): the copy routine
-# takes every squad entry of kind 1 (byte +0x13) that is in use (+0x10). On some stages of the
-# original game (Nanman Campaign, Yi Ling, Assault on the Wu Territory, Surprise Attack on Liu Biao)
-# the entry the player's own character comes from is such a squad, marked by a zero at +0x12. Its
-# copy was then set up as a player by the unit spawn code (0x1BDA58), which found no player to go
-# with it and read the player table at a garbage index. Entries with +0x12 == 0 are now skipped.
-SQUAD_COPY_FIX = {
-    0x060F0234: [0x0983C0E0, 0x00000000],      # j 0x060F0380; nop   (was lw t4,0(t1); sw t4,0(t6))
-    0x060F0380: [0x912C0012,                   # lbu t4,0x12(t1)
-                 0x11800005, 0x00000000,       # beq t4,zero,+5 -> skip this entry
-                 0x8D2C0000, 0xADCC0000,       # lw t4,0(t1); sw t4,0(t6)   (the two moved instructions)
-                 0x0983C08F, 0x00000000,       # j 0x060F023C: carry on copying
-                 0x0983C09E, 0x00000000],      # j 0x060F0278: next entry
-}
 # Soldiers appear in formation. When a squad near the player becomes real during a battle, the
 # spawn code (0x1BD124) puts every soldier on the squad's own point and lets them walk out to their
 # places in the formation (record +0x210/+0x214, worked out just before at 0x1BCFB4): a knot of
@@ -149,28 +135,16 @@ FORMATION_EXTRA = {
     0: [(0, 225), (225, 300), (-225, 300), (375, -300), (-375, -300), (500, -75), (-500, -75), (125, 525), (-125, 525), (125, -525), (-125, -525)],
     1: [(0, -225), (125, -400), (-125, -400), (450, -225), (-450, -225), (350, -425), (-350, -425), (200, -600), (-200, -600), (575, -400), (-575, -400)],
 }
-# Cell limits with doubled squads. Before a squad walks into a map cell (5,000 units square) the game
+# Cell limits with bigger squads. Before a squad walks into a map cell (5,000 units square) the game
 # (0x111390) refuses it when the cell would hold too many people of its side, too many people in
 # all, or too many squads; a refused squad turns away and tries again, which looks like squads
-# running back and forth near a fight instead of joining it. The Squad Size section scaled the
-# headcounts for 20-member squads (72 own, 96 or 119 in all; native 28, 37, 46). With twice as
-# many squads on the map those are reached all the time (cells at 100 of one side were seen), so
-# they go up again, and the cap of 8 squads of a kind per cell becomes 16 (a cell's own lower
-# figure from the map still holds). The people counters are bytes, hence the ceiling near 250.
+# running back and forth near a fight instead of joining it. The people counters are bytes, hence the
+# ceiling near 250.
 # One program runs every squad size: the caps are four bytes the runtime sets for the battle (settings.cpp),
 # read at the top of the routine (CELL_FREE_CAVE) into t4-t7, which it does not use: own side, all with
-# somebody on the way, all, and squads + 1. SQUADS_TWICE says whether the copies are made at all.
+# somebody on the way, all, and squads + 1.
 CELL_CAPS = 0x7F44
 CELL_CAP_REGISTERS = {28: 12, 37: 13, 46: 14}   # the game's own figures -> t4, t5, t6
-SQUADS_TWICE = 0x7F3D
-SQUADS_TWICE_CAVE = 0x0606BF80
-SQUADS_TWICE_CODE = {SQUADS_TWICE_CAVE: [0x90010000 | SQUADS_TWICE,   # lbu at,SQUADS_TWICE(zero)
-                                         0x10200003,   # beqz at,+3
-                                         0x00000000,   # nop
-                                         0x08000000 | (0x060F0200 >> 2),   # j the copy routine (it goes on to 0x10ED40)
-                                         0x00000000,   # nop
-                                         0x08000000 | (0x0010ED40 >> 2),   # j 0x10ED40, as the game
-                                         0x00000000]}  # nop
 CELL_HEADCOUNT_SITES = (0x1114D4, 0x1114F0, 0x111534, 0x11154C, 0x1115B0, 0x1115CC, 0x1115F0, 0x111608, 0x111664, 0x111684, 0x1116B8, 0x1116D8)
 CELL_SQUADS = {   # address: (original word, new word)
     0x00111434: (0x29610009, 0x016F082A),   # slti at,t3,9   -> slt at,t3,t7
@@ -1944,28 +1918,13 @@ def main():
             assert not any(q[1] == address for q in patches), 'a section already patches %08X' % address
             patches.append((2, address, 4, word))
     at = {q[1]: k for k, q in enumerate(patches)}
-    if 0x060F0234 in at:
-        assert patches[at[0x060F0234]][3] == 0x8D2C0000 and patches[at[0x060F0238]][3] == 0xADCC0000, 'unexpected squad copy code'
-        for base, words in SQUAD_COPY_FIX.items():
-            for i, w in enumerate(words):
-                if base + 4 * i in at:
-                    patches[at[base + 4 * i]] = (2, base + 4 * i, 4, w)
-                else:
-                    patches.append((2, base + 4 * i, 4, w))
-    at = {q[1]: k for k, q in enumerate(patches)}
-    if 0x060F0234 in at:   # the doubled-squads section is in this build
-        for address in CELL_HEADCOUNT_SITES:
-            was = original_word(address)   # slti at,rs,n -> slt at,rs,the register with the cap
-            assert (was >> 26) == 0x0A and (was >> 16 & 31) == 1 and (was & 0xFFFF) in CELL_CAP_REGISTERS, 'unexpected cell limit at %08X: %08X' % (address, was)
-            patches[at[address]] = (2, address, 4, (was >> 21 & 31) << 21 | CELL_CAP_REGISTERS[was & 0xFFFF] << 16 | 1 << 11 | 0x2A)
-        for address, (was, now) in CELL_SQUADS.items():
-            assert original_word(address) == was and address not in at, 'unexpected instruction at %08X: %08X' % (address, original_word(address) or 0)
-            patches.append((2, address, 4, now))
-        assert patches[at[0x0010EA98]][3] == 0x0D83C080, 'unexpected call of the squad copy code'
-        patches[at[0x0010EA98]] = (2, 0x0010EA98, 4, 0x0C000000 | (SQUADS_TWICE_CAVE >> 2))
-        for base, words in SQUADS_TWICE_CODE.items():
-            assert not any(base <= q[1] < base + 4 * len(words) for q in patches), 'a section already patches %08X' % base
-            patches += [(2, base + 4 * i, 4, w) for i, w in enumerate(words)]
+    for address in CELL_HEADCOUNT_SITES:
+        was = original_word(address)   # slti at,rs,n -> slt at,rs,the register with the cap
+        assert (was >> 26) == 0x0A and (was >> 16 & 31) == 1 and (was & 0xFFFF) in CELL_CAP_REGISTERS, 'unexpected cell limit at %08X: %08X' % (address, was)
+        patches[at[address]] = (2, address, 4, (was >> 21 & 31) << 21 | CELL_CAP_REGISTERS[was & 0xFFFF] << 16 | 1 << 11 | 0x2A)
+    for address, (was, now) in CELL_SQUADS.items():
+        assert original_word(address) == was and address not in at, 'unexpected instruction at %08X: %08X' % (address, original_word(address) or 0)
+        patches.append((2, address, 4, now))
     assert original_word(0x0018BCCC) == 0x10600010 and original_word(0x0018BCD0) == 0, 'unexpected code where a hit sets the squad order'
     for base, words in PLAYER_HIT_CODE.items():
         assert not any(base <= q[1] < base + 4 * len(words) for q in patches), 'a section already patches %08X' % base
